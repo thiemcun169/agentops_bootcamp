@@ -11,6 +11,14 @@ class Info(BaseModel):
     prompt_sha256: str
 
 
+class Me(BaseModel):
+    """The signed-in user, for the UI header. Session 04 adds the daily run quota."""
+    user_id: str
+    name: str
+    runs_today: int | None = None
+    runs_per_day: int | None = None
+
+
 class Problem(BaseModel):
     """RFC 9457 Problem Details: one error body for every failure (media type application/problem+json)."""
     type: str = "about:blank"

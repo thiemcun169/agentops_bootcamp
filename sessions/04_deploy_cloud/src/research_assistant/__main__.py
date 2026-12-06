@@ -12,7 +12,6 @@ def main() -> None:
     parser = argparse.ArgumentParser(prog="research-assistant")
     parser.add_argument("question", nargs="?", help="the question to answer")
     parser.add_argument("--show-config", action="store_true", help="print the settings (keys masked) and exit")
-    parser.add_argument("--baseline", action="store_true", help="run the fixed baseline input, save to baselines/")
     args = parser.parse_args()
 
     try:
@@ -26,9 +25,6 @@ def main() -> None:
 
     if args.show_config:
         print(json.dumps(settings.model_dump(mode="json"), indent=2))  # SecretStr prints as "**********"
-    elif args.baseline:
-        from research_assistant.baseline import run_baseline
-        print(f"saved {run_baseline(settings)}")
     elif args.question:
         from research_assistant.agent.agent import ask
         result = ask(args.question, settings)

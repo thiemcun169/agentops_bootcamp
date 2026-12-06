@@ -5,7 +5,8 @@ the real agent is replaced by FakeAgent through app.dependency_overrides.
 """
 import os
 
-os.environ.update(OPENAI_API_KEY="test-key", TAVILY_API_KEY="test-key", CORS_ORIGINS="[]")
+os.environ.update(OPENAI_API_KEY="test-key", TAVILY_API_KEY="test-key", CORS_ORIGINS="[]", INVITE_CODE="",
+                  MAX_USERS="3", RUNS_PER_USER_PER_DAY="2", RUNS_PER_DAY="3")  # small limits: the tests reach them
 
 import pytest  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
@@ -13,9 +14,17 @@ from langchain_core.messages import AIMessage, AIMessageChunk, HumanMessage, Too
 
 from research_assistant.api.deps import get_agent  # noqa: E402
 from research_assistant.api.main import app  # noqa: E402
+from research_assistant.core.config import get_settings  # noqa: E402
 
-ALICE = {"Authorization": "Bearer alice-dev-token"}
-BOB = {"Authorization": "Bearer bob-dev-token"}
+SETTINGS = get_settings()  # the instance the app uses (a test below re-imports the package, which makes a new one)
+
+
+
+def sign_up(client, username: str, password: str = "correct horse") -> dict:
+    """Create an account, sign in, return the Authorization header."""
+    client.post("/auth/signup", json={"username": username, "password": password, "name": username.title()})
+    token = client.post("/auth/token", data={"username": username, "password": password}).json()["access_token"]
+    return {"Authorization": f"Bearer {token}"}
 
 
 class FakeAgent:
@@ -46,8 +55,18 @@ class FakeAgent:
 
 @pytest.fixture
 def client():
-    with TestClient(app) as c:  # `with` runs the lifespan (start-up and shutdown)
+    with TestClient(app) as c:  # `with` runs the lifespan: fresh in-memory accounts, sessions and quotas per test
         fake = FakeAgent()
         app.dependency_overrides[get_agent] = lambda: fake  # every route now gets the fake, never the real model
         yield c
     app.dependency_overrides.clear()
+
+
+@pytest.fixture
+def alice(client) -> dict:
+    return sign_up(client, "alice")
+
+
+@pytest.fixture
+def bob(client) -> dict:
+    return sign_up(client, "bob")

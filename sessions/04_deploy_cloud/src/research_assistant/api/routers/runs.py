@@ -9,7 +9,7 @@ from fastapi import APIRouter, Request
 from fastapi.sse import EventSourceResponse, ServerSentEvent
 
 from research_assistant.agent.events import short, stream_run
-from research_assistant.api.deps import Agent, OwnedSession, Sessions, SettingsDep
+from research_assistant.api.deps import Agent, OwnedSession, RunAllowed, Sessions, SettingsDep
 from research_assistant.api.errors import problem, run_failure
 from research_assistant.schemas import RunRequest
 
@@ -17,10 +17,10 @@ router = APIRouter(prefix="/sessions", tags=["runs"])
 logger = logging.getLogger(__name__)
 
 
-@router.post("/{session_id}/runs", response_class=EventSourceResponse)
+@router.post("/{session_id}/runs", response_class=EventSourceResponse, dependencies=[RunAllowed])
 async def create_run(body: RunRequest, session: OwnedSession, agent: Agent, sessions: Sessions,
                      settings: SettingsDep, request: Request) -> AsyncIterable[ServerSentEvent]:
-    """Run the agent on this session. Every check above (token, owner, body) passes before the first byte is sent."""
+    """Run the agent on this session. Every check (token, owner, body, quota) passes before the first byte is sent."""
     run_id, seq, started = uuid.uuid4().hex[:8], 0, time.monotonic()
 
     def event(name: str, data: dict) -> ServerSentEvent:

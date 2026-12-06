@@ -30,17 +30,24 @@ class Settings(BaseSettings):
     price_output_per_mtok: float = 0.50
     # ── Serving (new in Session 02) ──
     run_timeout_s: int = 120  # one run normally takes 5-20 s
-    users_file: Path = PROJECT_DIR / "data" / "users.json"  # demo bearer tokens
     cors_origins: list[str] = []  # browser origins allowed to call the API, e.g. ["http://localhost:5500"]
     # ── Storage (new in Session 03) ──
     # memory: conversations live in the process (lost on restart; tests and `fastapi dev` without a database)
     # postgres: conversations and sessions are stored in PostgreSQL and survive a container restart
     checkpointer: Literal["memory", "postgres"] = "memory"
-    db_host: str = "localhost"  # Compose: the service name "postgres"; Cloud Run + Cloud SQL: /cloudsql/PROJECT:REGION:INSTANCE (a Unix socket directory)
+    db_host: str = "localhost"  # Compose: the service name "postgres"; Cloud Run: the internal IP of the Postgres VM (10.x.x.x)
     db_port: int = 5432
     postgres_user: str = "agent"  # same variable names as the postgres image (.env.db is shared by both services)
     postgres_password: SecretStr = SecretStr("")
     postgres_db: str = "agent"
+
+    # ── Accounts and quotas (new in Session 04): the URL is public, the model key is yours ──
+    jwt_secret: SecretStr = SecretStr("")  # signs the access tokens; required when APP_ENV=prod (Secret Manager)
+    access_token_minutes: int = 720        # a sign-in lasts 12 hours
+    invite_code: SecretStr = SecretStr("")  # empty: anyone can sign up (up to MAX_USERS); set: sign-up needs the code
+    max_users: int = 20                    # accounts that can exist; sign-up answers 403 after that
+    runs_per_user_per_day: int = 10        # a run is several model and search calls: this caps one user
+    runs_per_day: int = 30                 # all users together (UTC day): 30 runs x ~3 searches stays near Tavily free 1,000/month
 
     @property
     def db_url(self) -> str:

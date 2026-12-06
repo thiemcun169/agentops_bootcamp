@@ -12,9 +12,5 @@ __pycache__/
 .pytest_cache/
 .ruff_cache/
 .vscode/
-baselines/
 tests/
-examples/
-payloads/
-scripts/
-breaks/
+docs/

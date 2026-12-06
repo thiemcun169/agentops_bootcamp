@@ -34,7 +34,8 @@ class MemorySessionStore:
         return session if owner == user_id else None
 
     async def list(self, user_id: str) -> list[Session]:
-        return [s for owner, s in self._sessions.values() if owner == user_id]
+        mine = [s for owner, s in self._sessions.values() if owner == user_id]
+        return sorted(mine, key=lambda s: s.created_at, reverse=True)  # newest first, like the Postgres store
 
     async def rename(self, session: Session, title: str) -> None:
         session.title = title
@@ -74,7 +75,7 @@ class PostgresSessionStore:
     async def list(self, user_id: str) -> list[Session]:
         async with self.pool.connection() as conn:
             cur = await conn.execute("SELECT session_id::text, title, created_at FROM sessions "
-                                     "WHERE user_id = %s ORDER BY created_at", (user_id,))
+                                     "WHERE user_id = %s ORDER BY created_at DESC", (user_id,))
             return [Session(**row) for row in await cur.fetchall()]
 
     async def rename(self, session: Session, title: str) -> None:

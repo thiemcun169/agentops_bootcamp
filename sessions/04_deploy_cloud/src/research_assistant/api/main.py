@@ -9,6 +9,7 @@ Run:  uv run fastapi dev      development: auto-reload, binds 127.0.0.1
 import logging
 import os
 import re
+import secrets
 import time
 import uuid
 from contextlib import asynccontextmanager
@@ -22,14 +23,16 @@ from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
 from psycopg.rows import dict_row
 from psycopg_pool import AsyncConnectionPool
+from pydantic import SecretStr
 
 from research_assistant.agent.agent import build_agent, prompt_sha256
 from research_assistant.api.deps import get_current_user
 from research_assistant.api.errors import add_error_handlers, problem_response
-from research_assistant.api.routers import health, info, runs, sessions
+from research_assistant.api.routers import auth, health, info, runs, sessions
 from research_assistant.core.config import PROJECT_DIR, get_settings
 from research_assistant.core.logging import request_id_var, setup_logging, user_id_var
 from research_assistant.schemas import Info
+from research_assistant.services.accounts import MemoryAccounts, PostgresAccounts
 from research_assistant.services.sessions import MemorySessionStore, PostgresSessionStore
 
 logger = logging.getLogger("research_assistant.api")
@@ -41,6 +44,11 @@ async def lifespan(app: FastAPI):
     """Runs once: everything before `yield` at start-up, everything after it at shutdown."""
     setup_logging(settings.log_level)
     started = time.perf_counter()
+    if not settings.jwt_secret.get_secret_value():
+        if settings.app_env == "prod":  # every instance must sign with the same secret: it comes from Secret Manager
+            raise RuntimeError("JWT_SECRET is required when APP_ENV=prod")
+        settings.jwt_secret = SecretStr(secrets.token_hex(32))  # dev: sign-ins end when the process restarts
+        logger.warning("JWT_SECRET not set: using a random secret for this process")
     pool = None
     if settings.checkpointer == "postgres":
         # One pool for the checkpointer and the session table. autocommit + dict_row: required by AsyncPostgresSaver.
@@ -50,13 +58,15 @@ async def lifespan(app: FastAPI):
         await pool.open(wait=True, timeout=10)  # fail at start-up (container exits), not on the first request
         checkpointer = AsyncPostgresSaver(pool)
         await checkpointer.setup()  # creates the checkpoint tables once; safe to call on every start
-        sessions = PostgresSessionStore(pool)
+        sessions, accounts = PostgresSessionStore(pool), PostgresAccounts(pool)
     else:
-        checkpointer, sessions = InMemorySaver(), MemorySessionStore()
+        checkpointer, sessions, accounts = InMemorySaver(), MemorySessionStore(), MemoryAccounts()
     await sessions.setup()
+    await accounts.setup()
     app.state.pool = pool  # /ready runs SELECT 1 on it
     app.state.agent = build_agent(settings, checkpointer)  # one model client and graph for every request
     app.state.sessions = sessions
+    app.state.accounts = accounts
     app.state.info = Info(service="research-assistant", version=version("research-assistant"),
                           app_env=settings.app_env, model=settings.model, prompt_sha256=prompt_sha256(),
                           revision=os.environ.get("K_REVISION"))  # set by Cloud Run; None when run locally
@@ -93,6 +103,9 @@ async def request_context(request: Request, call_next):
                                     request.url.path)
     ms = (time.perf_counter() - started) * 1000
     response.headers["X-Request-ID"] = request_id
+    # Session 04, public URL: the browser must not sniff types, frame the UI, or leak the URL to other sites
+    response.headers.update({"X-Content-Type-Options": "nosniff", "X-Frame-Options": "DENY",
+                             "Referrer-Policy": "same-origin"})
     user_id_var.set(getattr(request.state, "user_id", "-"))  # set by get_current_user, if the route needed a token
     logger.info("%s %s -> %d (%.0f ms)", request.method, request.url.path, response.status_code, ms)
     return response
@@ -103,11 +116,12 @@ app.add_middleware(CORSMiddleware, allow_origins=settings.cors_origins, allow_me
                    allow_headers=["Authorization", "Content-Type", "X-Request-ID"], expose_headers=["X-Request-ID"])
 add_error_handlers(app)
 
-api_v1 = APIRouter(prefix="/v1", dependencies=[Depends(get_current_user)])  # every /v1 route needs a token
+api_v1 = APIRouter(prefix="/v1", dependencies=[Depends(get_current_user)])  # every /v1 route needs a signed-in user
 api_v1.include_router(info.router)
 api_v1.include_router(sessions.router)
 api_v1.include_router(runs.router)
 app.include_router(api_v1)
+app.include_router(auth.router)  # /auth/*: no token needed (this is where the token comes from)
 app.include_router(health.router)
 app.mount("/ui", StaticFiles(directory=PROJECT_DIR / "static", html=True), name="ui")
 

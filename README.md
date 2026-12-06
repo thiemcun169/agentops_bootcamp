@@ -13,7 +13,7 @@ production runbook. 10 sessions × 2 hours.
 | 01 | AgentOps: From Prototype to Production | lifecycle of an agent product; MLOps, LLMOps and AgentOps; project structure, dependencies, environment config; Git/GitHub workflow and releases; versioning code and agent components; reproducible baseline |
 | 02 | Serving an Agent with FastAPI | agent harness recap; Agent API with FastAPI; SSE streaming of progress and tool activity; user/session metadata, isolation, errors, health checks, application logs |
 | 03 | Containerizing Agents with Docker | image, container, registry; Dockerfile, build cache, pinning; env vars, secrets, networking, volumes; health check, graceful shutdown; Docker Compose |
-| 04 | Deploying an Agent to Cloud | cloud architecture for an Agent API; runtime config, secrets, identity, access control; scaling, logs, versions, rollback, cost; Google Cloud Run |
+| 04 | Deploying an Agent to Cloud | Google Cloud account, billing, budget and free tier; VM vs Cloud Run; secrets, identity, VPC network; accounts and quotas for a public URL; logs, rollback, cost; Cloud Run + Postgres on a Compute Engine VM |
 | 05 | CI/CD with GitHub Actions | CI, CD and release workflow; automated tests for code, API and agent behaviour; environments, deployment versions, rollback |
 | 06 | Observability for Agent Systems | logs, metrics, traces, health; prompt management and versioning; structured logs correlated with Langfuse traces; OpenTelemetry, Grafana; debugging a failed request |
 | 07 | Continuous Evaluation with Langfuse | AI Engineering Loop; offline and online evaluation; regression datasets; code evaluators, LLM-as-a-judge, human review; quality gate against a baseline |

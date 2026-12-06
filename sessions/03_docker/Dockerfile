@@ -4,7 +4,7 @@
 # uv as a pinned image, copied in below (no pip install uv)
 FROM ghcr.io/astral-sh/uv:0.13.6 AS uv
 
-FROM python:3.12-slim@sha256:aa943ce411423c7582288f18707ff66eddcbaeb510502d747a72aeb34f30d159 AS build
+FROM python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016 AS build
 COPY --from=uv /uv /uvx /bin/
 ENV UV_LINK_MODE=copy UV_COMPILE_BYTECODE=1 UV_NO_DEV=1 UV_PYTHON_DOWNLOADS=0
 WORKDIR /app
@@ -17,7 +17,8 @@ COPY . .
 RUN --mount=type=cache,target=/root/.cache/uv \
     uv sync --locked
 
-FROM python:3.12-slim@sha256:aa943ce411423c7582288f18707ff66eddcbaeb510502d747a72aeb34f30d159 AS runtime
+# 3) runtime: a fresh slim image that receives only /app (code + .venv) and runs as a normal user, not root
+FROM python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016 AS runtime
 RUN groupadd --system app && useradd --system -g app app
 WORKDIR /app
 COPY --from=build --chown=app:app /app /app

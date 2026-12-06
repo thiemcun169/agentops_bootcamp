@@ -1,40 +1,73 @@
 <!doctype html>
 <html lang="en">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Research Assistant</title>
-  <link rel="stylesheet" href="app.css">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Research Assistant</title>
+<!-- fonts with a Vietnamese subset; offline the CSS falls back to Noto / system fonts -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Source+Serif+4:opsz,wght@8..60,400;8..60,500;8..60,600&display=swap">
+<link rel="stylesheet" href="app.css">
 </head>
 <body>
-  <header>
+<!-- Sign in. Two modes, chosen by the server:
+     accounts (Session 04): GET /auth/config exists -> username + password, POST /auth/token returns a JWT
+     demo tokens (Sessions 02-03): no /auth routes -> paste a token from data/users.json -->
+<section id="signin" class="signin">
+  <div class="signin-card">
+    <div class="mark">✳</div>
     <h1>Research Assistant</h1>
-    <span id="info" class="muted"></span>
-    <label>User
-      <select id="user">
-        <option value="alice-dev-token">alice</option>
-        <option value="bob-dev-token">bob</option>
-      </select>
-    </label>
-  </header>
-  <main>
-    <section class="chat">
-      <div id="session" class="muted"></div>
-      <div id="answer" class="answer" aria-live="polite"></div>
-      <form id="ask">
-        <textarea id="message" rows="3" placeholder="Ask a factual question…">What seasonal COP do air-source heat pumps reach in cold climates, and how many kWh of electricity does one need to deliver 12,000 kWh of heat at that COP?</textarea>
-        <div class="row">
-          <button type="button" id="new">New session</button>
-          <button type="submit" id="send">Send</button>
-        </div>
-      </form>
-    </section>
-    <aside>
-      <h2>Run activity</h2>
-      <ol id="activity"></ol>
-      <div id="stats" class="muted"></div>
-    </aside>
+    <div id="tabs" class="tabs" hidden>
+      <button id="tab-signin" class="tab active" type="button">Sign in</button>
+      <button id="tab-signup" class="tab" type="button">Create account</button>
+    </div>
+    <form id="auth-form" class="auth-form">
+      <input id="name" placeholder="Your name" autocomplete="name" hidden>
+      <input id="username" placeholder="Username" autocomplete="username" hidden>
+      <input id="password" type="password" placeholder="Password" autocomplete="current-password" hidden>
+      <input id="code" placeholder="Invite code" autocomplete="off" hidden>
+      <input id="token" type="password" placeholder="Access token" autocomplete="off" hidden>
+      <button id="auth-submit" class="primary" type="submit">Sign in</button>
+    </form>
+    <p id="signin-error" class="error"></p>
+    <p id="signin-hint" class="muted hint"></p>
+  </div>
+</section>
+
+<div id="app" class="app" hidden>
+  <aside class="sidebar">
+    <div class="brand"><span class="mark">✳</span> Research Assistant</div>
+    <button id="new" class="new-chat" type="button">＋ New session</button>
+    <div class="section-label">Recent sessions</div>
+    <nav id="sessions" class="sessions"></nav>
+    <div class="account">
+      <span id="avatar" class="avatar"></span>
+      <span class="who"><span id="who"></span><span id="usage" class="usage"></span></span>
+      <button id="signout" class="link" type="button">Sign out</button>
+    </div>
+  </aside>
+
+  <main class="main">
+    <header class="topbar">
+      <div class="title">
+        <span id="session-title">New session</span>
+        <button id="session-id" class="session-id" type="button" title="Copy the session id" hidden></button>
+      </div>
+      <span id="info" class="info"></span>
+    </header>
+    <div id="empty" class="empty">
+      <h2 id="greeting" class="greeting"></h2>
+      <p class="muted">Ask a factual question. The agent searches the web, calculates, and cites its sources.</p>
+    </div>
+    <div id="conversation" class="conversation" hidden></div>
+    <form id="composer" class="composer">
+      <textarea id="input" rows="1" placeholder="Ask a question…"></textarea>
+      <button id="send" class="send" type="submit" aria-label="Send" disabled>↑</button>
+    </form>
+    <p class="footnote">Answers come from web search: check the sources.</p>
   </main>
-  <script src="app.js"></script>
+</div>
+<script src="app.js"></script>
 </body>
 </html>

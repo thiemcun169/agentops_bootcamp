@@ -89,3 +89,9 @@ def test_agent_layer_does_not_import_fastapi():
     import research_assistant.agent.agent  # noqa: F401
     import research_assistant.agent.events  # noqa: F401
     assert "fastapi" not in sys.modules
+
+
+def test_me_and_sessions_newest_first(client):
+    assert client.get("/v1/me", headers=ALICE).json()["user_id"] == "alice"
+    first, second = new_session(client), new_session(client)
+    assert [s["session_id"] for s in client.get("/v1/sessions", headers=ALICE).json()] == [second, first]

@@ -12,6 +12,14 @@ class Info(BaseModel):
     revision: str | None = None  # Session 04: the Cloud Run revision serving this request (env K_REVISION)
 
 
+class Me(BaseModel):
+    """The signed-in user, for the UI header. Session 04 adds the daily run quota."""
+    user_id: str
+    name: str
+    runs_today: int | None = None
+    runs_per_day: int | None = None
+
+
 class Problem(BaseModel):
     """RFC 9457 Problem Details: one error body for every failure (media type application/problem+json)."""
     type: str = "about:blank"

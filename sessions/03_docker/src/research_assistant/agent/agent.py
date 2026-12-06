@@ -19,7 +19,7 @@ def load_prompt() -> str:
 
 
 def prompt_sha256() -> str:
-    """Session 01 versions the prompt by the hash of its file (the baseline manifest stores the same value)."""
+    """Session 01 versions the prompt by the hash of its file."""
     return hashlib.sha256(PROMPT_FILE.read_bytes()).hexdigest()[:12]
 
 

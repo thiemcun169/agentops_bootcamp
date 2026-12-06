@@ -1,7 +1,7 @@
 [project]
 name = "research-assistant"
-version = "0.4.0"  # minor bump: the image is deployed to Cloud Run; /v1/info reports the Cloud Run revision
-description = "AgentOps Session 04: the Session 03 image deployed to Cloud Run with Secret Manager and Cloud SQL"
+version = "0.4.0"  # minor bump: deployed to Cloud Run, with accounts and daily run quotas
+description = "AgentOps Session 04: the Session 03 service on Cloud Run, with accounts, quotas and Postgres on a VM"
 readme = "README.md"
 requires-python = "==3.12.*"
 # Exact pins (==): the app is tested with these versions; uv.lock pins every sub-dependency too.
@@ -17,6 +17,9 @@ dependencies = [
     "langgraph-checkpoint-postgres==3.2.0",  # AsyncPostgresSaver
     "psycopg[binary]==3.3.6",                # PostgreSQL driver; [binary] ships libpq, no compiler in the image
     "psycopg-pool==3.3.3",                   # AsyncConnectionPool shared by the checkpointer and the session table
+    # ── new in Session 04: accounts for a public URL (same pins as Agent Engineering Session 09) ──
+    "pyjwt==2.15.1",          # sign and verify the access tokens (JWT)
+    "pwdlib[argon2]==0.3.1",  # hash passwords with Argon2
 ]
 
 [project.scripts]
@@ -25,7 +28,7 @@ research-assistant = "research_assistant.__main__:main"  # `uv run research-assi
 [dependency-groups]
 dev = [
     "pytest==9.1.1",
-    "httpx==0.28.1",  # TestClient and examples/concurrent_requests.py
+    "httpx==0.28.1",  # TestClient
 ]
 
 [tool.fastapi]

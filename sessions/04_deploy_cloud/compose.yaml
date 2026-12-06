@@ -11,7 +11,7 @@ services:
       CHECKPOINTER: postgres
     ports:
       - "${API_PORT:-8000}:8000"   # host port: set API_PORT in .env if 8000 is taken
-    depends_on:
+    depends_on:            # start only when Postgres answers pg_isready
       postgres:
         condition: service_healthy
         restart: true
@@ -30,7 +30,7 @@ services:
     env_file: .env.db
     volumes:
       - pgdata:/var/lib/postgresql   # postgres:18 keeps its data under this path
-    healthcheck:
+    healthcheck:           # what "postgres is healthy" means
       test: pg_isready -U agent
       interval: 5s
       timeout: 3s

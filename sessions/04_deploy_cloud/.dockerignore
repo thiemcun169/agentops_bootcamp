@@ -1,4 +1,4 @@
-# Keep the build context small and free of secrets. README.md and data/ stay: the package and the API need them.
+# Keep the build context small and free of secrets. README.md stays: the package build needs it.
 .venv
 venvAO*
 .env
@@ -14,9 +14,4 @@ __pycache__/
 .pytest_cache/
 .ruff_cache/
 .vscode/
-baselines/
 tests/
-examples/
-payloads/
-scripts/
-breaks/
