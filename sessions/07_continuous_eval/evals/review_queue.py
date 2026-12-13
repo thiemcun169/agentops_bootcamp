@@ -2,8 +2,9 @@
 
     uv run python evals/review_queue.py [--hours 24] [--sample 3]
 
-It queues every run that failed (level ERROR) or that an online evaluator scored false, plus a few random runs the
-evaluators passed: those show whether the judge misses failures. Reviewers label them in Langfuse
+The first run creates the score config `correct` (Boolean) and the queue. Then it queues every run that failed
+(level ERROR) or that an online evaluator scored false, plus a few random runs the evaluators passed: those show
+whether the judge misses failures. Reviewers label them in Langfuse
 (Annotation Queues), and Score Analytics compares their labels with the judge's.
 https://langfuse.com/docs/evaluation/evaluation-methods/annotation-queues
 """
@@ -29,8 +30,12 @@ since = datetime.now(timezone.utc) - timedelta(hours=args.hours)
 init_langfuse(get_settings())
 api = get_client().api
 queue = next((q for q in api.annotation_queues.list_queues().data if q.name == QUEUE), None)
-if queue is None:
-    raise SystemExit(f"Create the annotation queue {QUEUE!r} in Langfuse first (Part 2, step 2).")
+if queue is None:  # first run: the score reviewers set (`correct`) and the queue that collects the runs
+    config = next((c for c in api.score_configs.get().data if c.name == "correct"), None) or api.score_configs.create(
+        name="correct", data_type="BOOLEAN", description="Reviewer: the answer gives what the question asks, with sources.")
+    queue = api.annotation_queues.create_queue(name=QUEUE, score_config_ids=[config.id],
+                                               description="Runs flagged by the online evaluators, plus a random sample.")
+    print(f"created score config 'correct' (Boolean) and annotation queue {QUEUE!r}")
 
 runs = {o.id: o for page in get_client().iter_observation_pages(
     name="agent-run", environment="production", from_start_time=since, fields="core,basic,io") for o in page.data}
@@ -49,5 +54,7 @@ for o_id, why in {**flagged, **sampled}.items():
         api.annotation_queues.create_queue_item(queue.id, object_id=o_id, object_type="OBSERVATION")
     question = json.loads(runs[o_id].input or "{}").get("question", "")
     print(f"{'=' if o_id in already else '+'} {why:22} trace {runs[o_id].trace_id[:8]} | {str(question)[:58]}")
+for o_id in flagged:  # the full trace id is what add_from_trace.py needs
+    print(f"keep it as a case: uv run python evals/add_from_trace.py {runs[o_id].trace_id} --must-search --must-cite")
 print(f"{len(runs)} production runs since {since:%Y-%m-%d %H:%M} UTC · {len(flagged)} flagged · "
       f"{len(sampled)} sampled · queue {QUEUE}")

@@ -28,13 +28,18 @@ Two kinds of change, two paths, one gate:
 
 ### 4.1 Protect `main` and the release
 
-1. **Settings → Branches → Add classic branch protection rule**: Branch name pattern `main`; tick **Require status
-   checks to pass before merging**, search and add `regression` (it appears after the gate has run once); **Create**.
-2. **Settings → Environments → New environment**: name `production`, **Configure environment**; tick **Required
+Before you start: the two workflow files and `evals/approved-baseline.json` are on `main` ([setup](00_setup.md)
+step 1, Part 3.1), and the secrets of [setup step 5](00_setup.md) are set.
+
+1. **Actions → eval-gate → Run workflow**, branch `main`. ≈ 3 min, green: the gate runs your baseline's dataset with
+   the prompt under `production` (v1). Red here = fix it first ([troubleshooting](troubleshooting.md)). This first
+   run also makes the check `regression` known to GitHub, so step 2 can require it.
+2. **Settings → Branches → Add classic branch protection rule**: Branch name pattern `main`; tick **Require a pull
+   request before merging** and **Require status checks to pass before merging**, search and add `regression`;
+   **Create**. Free on public repositories; private ones need GitHub Pro.
+3. **Settings → Environments → New environment**: name `production`, **Configure environment**; tick **Required
    reviewers** and add yourself; **Deployment branches and tags** → **Protected branches only**; **Save protection
-   rules**.
-3. **Settings → Secrets and variables → Actions**: secrets `OPENAI_API_KEY`, `TAVILY_API_KEY`, `LANGFUSE_PUBLIC_KEY`,
-   `LANGFUSE_SECRET_KEY`; tab **Variables**: `LANGFUSE_BASE_URL`.
+   rules**. Without this environment `promote` runs at once, with no approval.
 
 ### 4.2 Release v2: red, nothing moves
 
@@ -76,6 +81,9 @@ two earlier drafts were red, and each red was right.
 
 ![runs](images/G06_runs_list.png)
 
+Red on your side too? Read the failing case in the experiment, write the next version and run `prompt-release`
+again: the version numbers grow, red versions just stay without a label.
+
 Run #2 is a workflow bug fixed while writing this lab; #3–#5 are v2–v4 (red); #6 is v5 (green); #7 waits for approval.
 
 ```text
@@ -101,8 +109,12 @@ required check runs on it):
 ```bash
 git switch -c baseline-v5
 uv run python evals/gate.py --approve       # production is now v5
-git commit -am "Approve baseline: prompt v5" && git push -u origin baseline-v5 && gh pr create --fill
+git commit -am "Approve baseline: prompt v5" && git push -u origin baseline-v5
+gh pr create --fill          # or open the "Compare & pull request" link GitHub shows after the push
 ```
+Wait for `regression` to turn green, then **Merge**. (From now on every change to `main` goes through a PR. As the repository
+owner GitHub lets you bypass the rule; tick **Do not allow bypassing the above settings** if you want it to bind you
+too.)
 
 ![baseline PR](images/G05_baseline_pr.png)
 

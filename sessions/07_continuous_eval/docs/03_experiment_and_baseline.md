@@ -32,13 +32,20 @@ https://us.cloud.langfuse.com/project/…/experiments/results?baseline=c8e823053
 saved approved-baseline.json
 GATE PASSED
 ```
-Read the run in Langfuse before you commit the file: `num-heat-pump-cop` fails because the agent searched until the
+Your numbers can differ (the agent's steps vary from run to run). Read the run in Langfuse before you commit the
+file: `num-heat-pump-cop` fails because the agent searched until the
 recursion limit; it is now a **known failure**. `approved-baseline.json` pins what the comparison depends on:
 ```json
 { "dataset": "research-assistant-cases", "dataset_version": "2026-12-13T15:47:46Z",
   "evaluators": "2e848a3d0c24", "prompt": "research-assistant v1",
   "source_run": "https://us.cloud.langfuse.com/project/…/experiments/results?baseline=c8e8230539bc1700",
   "cases": { "prod-1c9f1358": true, "num-heat-pump-cop": false, … } }
+```
+
+The baseline is reviewed like code: commit it to `main`, where the CI jobs of Part 4 read it.
+```bash
+git add evals/approved-baseline.json
+git commit -m "Approve the v1 baseline: 16/17, num-heat-pump-cop known failure" && git push
 ```
 
 ### 3.2 Candidate: shorter answers
@@ -77,7 +84,7 @@ Nothing to undo: v2 sits in Langfuse without a label, and no service reads it.
 
 ## Check
 
-- `evals/approved-baseline.json` exists with 17 cases (16 true, 1 false). (The file in this folder is the later v5 baseline from Part 4: 17 true.)
+- `evals/approved-baseline.json` is on `main` with 17 cases (16 true, 1 false in the instructor's run). (The file in this folder is the later v5 baseline from Part 4: 17 true.)
 - Two experiment runs on `research-assistant-cases`: v1 16/17, v2 6/17.
 
 ## Why

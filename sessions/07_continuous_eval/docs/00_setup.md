@@ -10,15 +10,22 @@ Cloud account.
 ```bash
 cd <your-repo> && git switch main && git pull
 LAB=<path-to>/agentops_bootcamp/sessions/07_continuous_eval      # this folder, the answer key
-cp -r $LAB/src $LAB/static $LAB/tests $LAB/evals $LAB/prompts $LAB/examples $LAB/.github \
-      $LAB/pyproject.toml $LAB/uv.lock $LAB/compose.yaml $LAB/.env.example .
+cp -r $LAB/src $LAB/static $LAB/tests $LAB/evals $LAB/examples $LAB/.github \
+      $LAB/pyproject.toml $LAB/uv.lock $LAB/compose.yaml $LAB/Dockerfile $LAB/.dockerignore $LAB/.env.example .
+rm evals/approved-baseline.json      # the instructor's baseline: you approve your own in Part 3
 export UV_PROJECT_ENVIRONMENT=venvAO07 && uv sync --frozen
 uv run pytest -q
 ```
 ```text
 34 passed in 3.00s
 ```
-The tests run offline: no key, nothing sent to Langfuse.
+The tests run offline: no key, nothing sent to Langfuse. Commit and push now: GitHub runs a workflow only once its
+file is on the default branch (`main`), and Part 4 starts the release from the Actions tab.
+```bash
+git add -A && git commit -m "Session 07: Langfuse tracing, evals, eval gate and prompt release" && git push
+```
+**Actions** tab: `eval-gate` and `prompt-release` are listed. If Actions is off for the repository, **Settings →
+Actions → General → Allow all actions**.
 
 ## 2. A Langfuse project and its keys
 
@@ -108,9 +115,7 @@ Repository → **Settings → Secrets and variables → Actions**:
 | Secret | `LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY` | the `agentops-lab` keys |
 | Variable | `LANGFUSE_BASE_URL` | e.g. `https://us.cloud.langfuse.com` |
 
-Then two settings that make the gate and the release real (screenshots in [Part 4](04_release_gate.md)):
-- **Settings → Branches → Add branch ruleset** (or classic rule) for `main`: **Require status checks to pass** →
-  `regression`. Free on public repositories; private ones need GitHub Pro.
-- **Settings → Environments → New environment** `production` → **Required reviewers**: you.
+The branch rule and the `production` environment come in [Part 4](04_release_gate.md), step 4.1: the rule needs the
+check `regression`, which GitHub knows only after the gate has run once.
 
 **Next:** [Part 1 — production traces and online evaluators](01_traces_and_online_evaluators.md)

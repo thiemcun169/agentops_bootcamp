@@ -76,7 +76,15 @@ In **Map variables to data**: `question` → Input, JSON path `$.question`; `ans
 
 ### 1.4 Rules: which observations get scored
 
-For each evaluator, **Add rule** (target: observations):
+An evaluator scores nothing until a rule selects observations for it. **Evaluators → + New rule**, one rule per
+evaluator:
+
+1. **Filter**: add the three conditions of the table; the list **Matching observations** below shows the runs you
+   already sent (≈ 10 `agent-run` rows). Empty list = a wrong filter, fix it before saving.
+2. **Sampling rate**: as in the table.
+3. **Attach evaluators**: pick the evaluator; the mapping of its variables is checked on the first match (`2/2
+   variables mapped`).
+4. **Save changes**. The rule scores new observations only: runs sent before it stay unscored.
 
 | Setting | `cites_sources` | `answers_question` |
 |---|---|---|

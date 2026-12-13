@@ -27,33 +27,43 @@ false**:
 2. Open it: the answer ends with `**Source:** https://www.cnevpost.com/…`. The content is right; the app's
    "Sources" line is missing, so the links are not shown.
 
+Your runs are not the instructor's: the failing question, its trace id and the count will differ. No run scored
+false? Send the traffic once or twice more (`uv run python examples/send_traffic.py`): about 1 run in 30 misses the
+`Sources:` line. Still none: label one run `correct = false` in 2.2 and copy its trace id (the trace page, top) for 2.3.
+
 ### 2.2 The review queue
 
-**Human annotation → Score configs → + Add**: name `correct`, data type **Boolean**. Then **Annotation queues →
-+ New queue**: name `daily-review`, score config `correct`.
-
-![queue](images/Q01_queue.png)
-
-Fill it the way you would every morning:
+Fill the queue the way you would every morning:
 ```bash
 uv run python evals/review_queue.py              # last 24 hours, plus 3 random runs the evaluators passed
 ```
 ```text
+created score config 'correct' (Boolean) and annotation queue 'daily-review'
 + cites_sources = false  trace 1c9f1358 | List the five largest EV battery makers and their market s
-+ random sample          trace 939ccce1 | List the ten countries with the most public EV charging po
-+ random sample          trace 5d306763 | Compare the yearly running cost of a heat pump, a gas boil
 + random sample          trace 4d29bf88 | How many kWh does an average household use per year in Ger
-30 production runs since 2026-12-12 16:04 UTC · 1 flagged · 3 sampled · queue daily-review
++ random sample          trace ce7f5bb8 | How much does a home EV charger cost to install?
++ random sample          trace 69218ab0 | How long does a heat pump last before it needs replacing?
+keep it as a case: uv run python evals/add_from_trace.py 1c9f135818e5b99622ee9af0856895f7 --must-search --must-cite
+40 production runs since 2026-12-12 12:10 UTC · 1 flagged · 3 sampled · queue daily-review
 ```
-Open the queue, read each run, set `correct` and a one-line comment, **Complete + next**:
+The first run creates the score config `correct` and the queue `daily-review` (by hand: **Human annotation → + New
+queue**, with a new score config `correct`, data type Boolean). The next runs add only new items (`=` marks a run
+already in the queue). Keep the `keep it as a case` line: it carries the **full** trace id for 2.3.
+
+![queue](images/Q01_queue.png)
+
+**Human annotation → daily-review → Process queue**: read each run, set `correct` and a one-line comment,
+**Complete + next**:
 
 ![annotate](images/Q02_annotate.png)
 
 ### 2.3 The dataset: designed cases + the production failure
 
+The 16 designed cases of `evals/cases.jsonl` go to Langfuse with a script (one Tavily search per case, ≈ 1 min;
+running it again skips the items that exist). Then the production failure, with the command printed in 2.2:
 ```bash
 uv run python evals/upload_dataset.py
-uv run python evals/add_from_trace.py <trace id of 1c9f1358…> --must-search --must-cite
+uv run python evals/add_from_trace.py <full trace id from 2.2> --must-search --must-cite
 ```
 ```text
 + num-heat-pump-cop
@@ -66,7 +76,9 @@ dataset research-assistant-cases: 16 items
 
 ![dataset](images/D01_dataset_items.png)
 
-1. 17 items; `prod-1c9f1358` links back to its trace (**Source**).
+1. 17 items; `prod-1c9f1358` links back to its trace (**Source**). Yours is `prod-<first 8 characters of your trace
+   id>`. A run you labelled false by hand: use the flags that match what went wrong (`--must-calculate` too if it
+   skipped the calculator).
 
 ## Check
 
