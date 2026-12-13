@@ -1,0 +1,47 @@
+# Copy of sessions/07_continuous_eval/.github/workflows/prompt-release.yml for this multi-session repository (paths under sessions/07_continuous_eval).
+# Prompt release: after the merge, move the `production` label to the prompt version of main. The service reads
+# the version under `production` (cached 60 s): no redeploy. Run it by hand with a version to roll back.
+# https://langfuse.com/docs/prompt-management/features/prompt-version-control
+name: prompt-release (session 07)
+on:
+  push:
+    branches: [s07-continuous-eval]  # this repository's stand-in for main
+    paths: ["sessions/07_continuous_eval/prompts/research-assistant.txt"]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Roll back: the prompt version to put under production (empty: the version of main)"
+        required: false
+
+concurrency:  # one release at a time, never cancelled half-way
+  group: prompt-release
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  promote:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: sessions/07_continuous_eval  # in your own repository the session folder is the root
+    timeout-minutes: 5
+    environment: production  # Settings → Environments: required reviewers approve the release before it runs
+    env:
+      OPENAI_API_KEY: unused-here  # Settings requires the variable; this job calls no model
+      TAVILY_API_KEY: unused-here
+      LANGFUSE_PUBLIC_KEY: ${{ secrets.LANGFUSE_PUBLIC_KEY }}
+      LANGFUSE_SECRET_KEY: ${{ secrets.LANGFUSE_SECRET_KEY }}
+      LANGFUSE_BASE_URL: ${{ vars.LANGFUSE_BASE_URL }}
+      VERSION: ${{ inputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
+        with:
+          version: "0.13.6"
+      - run: uv sync --locked
+      - name: Move the production label
+        run: uv run python evals/prompt_release.py promote ${VERSION:+--version "$VERSION"}

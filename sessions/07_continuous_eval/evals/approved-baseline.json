@@ -1,0 +1,26 @@
+{
+  "dataset": "research-assistant-cases",
+  "dataset_version": "2026-12-13T15:47:46Z",
+  "evaluators": "2e848a3d0c24",
+  "prompt": "research-assistant v1",
+  "source_run": "https://us.cloud.langfuse.com/project/cmxlzn5qp01dlad0eya645p5k/experiments/results?baseline=c8e8230539bc1700",
+  "cases": {
+    "prod-1c9f1358": true,
+    "def-lfp": true,
+    "def-cop": true,
+    "mixed-ev-range-winter": true,
+    "mixed-heat-pump-savings": true,
+    "calc-battery-hours": true,
+    "calc-solar-payback": true,
+    "calc-ev-trip-cost": true,
+    "calc-heat-pump-kwh": true,
+    "num-wind-capacity-factor": true,
+    "num-heat-pump-water-heater": true,
+    "num-ev-charging-loss": true,
+    "num-induction-efficiency": true,
+    "num-lfp-cycle-life": true,
+    "num-solar-panel-efficiency": true,
+    "num-ev-battery-degradation": true,
+    "num-heat-pump-cop": false
+  }
+}
