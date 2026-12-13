@@ -107,7 +107,7 @@ Connection**: LLM adapter `openai`, Provider name `openai`, API key: your OpenAI
 > Creating an LLM connection needs the Owner or Admin role in the project. The `agentops-lab` key (Developer) cannot
 > do it: the application's key gets only what the application needs.
 
-## 5. GitHub: secrets and protection (needed in Part 4)
+## 5. GitHub: secrets for the two workflows
 
 Repository → **Settings → Secrets and variables → Actions**:
 
