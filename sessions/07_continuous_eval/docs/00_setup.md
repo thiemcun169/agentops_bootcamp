@@ -70,7 +70,8 @@ If the sources disagree, give the range and say so.
 
 1. The version list: each version shows its labels. Here, at the end of the lab, `production` is on v5; right after
    this step you see only version 1 with `production` and `latest` (Langfuse moves `latest` to every new version).
-2. The text of the selected version.
+2. The text of the selected version. (In the instructor's project, v1–v4 carry the commit message of an earlier
+   version of this lab; yours carry the messages you type.)
 
 Check that the code sees it:
 

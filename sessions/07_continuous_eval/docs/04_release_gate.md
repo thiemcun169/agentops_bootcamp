@@ -28,19 +28,18 @@ Two kinds of change, two paths, one gate:
 
 ### 4.1 Protect `main` and the release
 
-**Settings → Branches**: rule for `main`, **Require status checks to pass before merging** → `regression`.
-**Settings → Environments → New environment** `production`: **Required reviewers** → you; **Deployment branches** →
-protected branches only (a release can only run from `main`).
-
-![branch rule](images/G01_branch_rule.png)
-
-![environment](images/G02_environment.png)
+1. **Settings → Branches → Add classic branch protection rule**: Branch name pattern `main`; tick **Require status
+   checks to pass before merging**, search and add `regression` (it appears after the gate has run once); **Create**.
+2. **Settings → Environments → New environment**: name `production`, **Configure environment**; tick **Required
+   reviewers** and add yourself; **Deployment branches and tags** → **Protected branches only**; **Save protection
+   rules**.
+3. **Settings → Secrets and variables → Actions**: secrets `OPENAI_API_KEY`, `TAVILY_API_KEY`, `LANGFUSE_PUBLIC_KEY`,
+   `LANGFUSE_SECRET_KEY`; tab **Variables**: `LANGFUSE_BASE_URL`.
 
 ### 4.2 Release v2: red, nothing moves
 
-**Actions → prompt-release → Run workflow**, version `2`:
-
-![run workflow](images/G03_run_workflow.png)
+**Actions → prompt-release → Run workflow** (top right of the runs list): branch `main`, **version** `2`, **Run
+workflow**.
 
 ```text
 FAIL  mixed-ev-range-winter          baseline=PASS  REGRESSION
@@ -86,9 +85,8 @@ research-assistant v5: pass_rate 17/17 · newly failing 0 · missing 0
 
 ### 4.4 Approve, then check the service
 
-`promote` waits: **Review deployments → production → Approve and deploy**.
-
-![approve](images/G04_approve_release.png)
+`promote` waits: open the run, read the experiment link in the `gate` log, then **Review deployments** → tick
+`production` → optional comment → **Approve and deploy**.
 
 ```text
 research-assistant: label production v1 -> v5
