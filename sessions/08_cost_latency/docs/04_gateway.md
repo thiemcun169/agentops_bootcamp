@@ -22,7 +22,7 @@ step 3).
 
 Open <http://localhost:4000/ui>: user `admin`, password = `LITELLM_MASTER_KEY` from `.env`.
 
-## 4.1 Models — Models + Endpoints → Add Model
+## 4.1 Models — Model Management → Add Model
 
 ![add model](images/G1_add_model.png)
 
@@ -44,12 +44,11 @@ another provider or region.
 
 Primary Model `gpt-6-luna` → Fallback Chain `gpt-6-luna-backup`; **+** for a second group: `outage-demo` →
 `gpt-6-luna`; **Save All Configurations**. A fallback moves to another model group after the retries fail.
-The same without the UI, then the check that it is stored (the row must list both fallbacks):
+The **Fallbacks** tab then lists both rows (they are stored in Postgres). The same without the UI:
 ```bash
 set -a && source .env && set +a
 curl -s localhost:4000/config/update -H "Authorization: Bearer $LITELLM_MASTER_KEY" -H 'Content-Type: application/json' \
   -d '{"router_settings": {"fallbacks": [{"gpt-6-luna": ["gpt-6-luna-backup"]}, {"outage-demo": ["gpt-6-luna"]}]}}'
-docker compose exec postgres psql -U agent -d litellm -tc 'select param_value from "LiteLLM_Config" where param_name = $$router_settings$$'
 ```
 
 ## 4.3 A virtual key — Virtual Keys → Create New Key
