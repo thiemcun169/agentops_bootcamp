@@ -22,5 +22,5 @@
 | `prompt-release` not in **Actions → Run workflow** | a manual workflow appears only once its file is on the default branch |
 | `prompt-release`: `Branch "x" is not allowed to deploy to production` | the environment allows protected branches only: run the workflow from `main` |
 | `prompt-release`: `version must be a number` | type the Langfuse version number (`5`), not `v5` |
-| `/v1/info` still shows the old version after a release | the SDK cache (60 s) refreshes in the background: ask again after a minute |
+| `/v1/info` or the first runs still show the old version after a release | the SDK cache (60 s) is stale-while-revalidate: the first request after it expired gets the old version and starts the refresh; ask again a few seconds later |
 | `RegressionError` on cases you did not touch | run-to-run variance: read both traces; if the baseline passed by luck, approve a new baseline after review |

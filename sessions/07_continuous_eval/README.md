@@ -70,7 +70,7 @@ differently from run to run: your pass counts can differ by a case or two.
 | The baseline is approved by a person and pins the dataset and evaluator versions | `approved-baseline.json` `dataset_version`, `evaluators`; `gate.py --approve` runs locally only |
 | The prompt lives only in Langfuse; the service runs the version under a label | `agent.py` `get_prompt(label=…)`; no prompt file, no fallback |
 | A version goes live only after the gate and an approval; rollback moves the label, no redeploy | `prompt-release.yml` `needs: gate`, `environment: production`; Langfuse UI or `prompt_release.py promote --version N` |
-| Only the release can move `production` | protected labels (paid plans); on Hobby it is a team rule |
+| Only the release can move `production` | protected labels (Pro + Teams add-on, Enterprise); on Hobby and Core it is a team rule |
 | CI: actions pinned by commit, no credentials kept, one run per PR, forks stopped, inputs validated | `eval-gate.yml`, `prompt-release.yml` |
 | The app never runs an unknown prompt | `main.py` loads the prompt at start-up and stops if the label does not exist |
 
@@ -84,7 +84,7 @@ differently from run to run: your pass counts can differ by a case or two.
 - Langfuse: [AI engineering loop](https://langfuse.com/academy/ai-engineering-loop) ·
   [environments](https://langfuse.com/docs/observability/features/environments) ·
   [managing environments (FAQ)](https://langfuse.com/faq/all/managing-different-environments) ·
-  [online evaluation](https://langfuse.com/docs/evaluation/get-started/online) ·
+  [online evaluation](https://langfuse.com/docs/evaluation/get-started/evaluate-production-traffic) ·
   [LLM-as-a-judge](https://langfuse.com/docs/evaluation/evaluation-methods/llm-as-a-judge) ·
   [code evaluators](https://langfuse.com/docs/evaluation/evaluation-methods/code-evaluators) ·
   [annotation queues](https://langfuse.com/docs/evaluation/evaluation-methods/annotation-queues) ·

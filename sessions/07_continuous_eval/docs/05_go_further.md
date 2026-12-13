@@ -38,7 +38,7 @@ number, or post label moves to Slack so nobody moves `production` silently. [Web
 One project with environments is the default (this lab). Use a separate project for production when only a few
 people may see production data or move its labels: each project has its own members, API keys and data retention;
 prompts and datasets are then copied between projects by a script or CI. A second self-hosted Langfuse is for
-compliance (data residency), not for environments.
+compliance (strict data separation), not for environments.
 [FAQ](https://langfuse.com/faq/all/managing-different-environments) ·
 [RBAC](https://langfuse.com/docs/administration/rbac) ·
 [self-hosting deployment strategies](https://langfuse.com/self-hosting/security/deployment-strategies)

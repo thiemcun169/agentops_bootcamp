@@ -107,7 +107,8 @@ answers_question  14 scores · 0 false   (the 50 % sample)
 
 - **Environments** keep one project's traffic apart: the rules score `production` only, so laptop tests and CI
   experiments (`sdk-experiment`) never mix into the production numbers.
-- Evaluators run on **observations** (trace-level evaluators are deprecated on Langfuse Cloud since 16/11/2026). The
+- Evaluators run on **observations**: the legacy (v3) trace-level evaluators stopped on Langfuse Cloud on 16/11/2026
+  ([migration FAQ](https://langfuse.com/faq/all/llm-as-a-judge-migration); whole-trace scoring is now *trace evaluations*, beta). The
   root observation `agent-run` carries everything they need, so the rule selects only that one.
 - Put each check where it is cheapest: what code can check (format, a URL, a tool call) runs on 100 % of runs for
   free; a judge (~$0.01–0.10 per call) runs on a sample. Both disagree here: that is Part 2's job.

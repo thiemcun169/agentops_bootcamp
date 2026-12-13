@@ -68,7 +68,9 @@ If the sources disagree, give the range and say so.
 
 ![prompt v1](images/S02_prompt_v1.png)
 
-1. Version 1 carries `production` (and `latest`, which Langfuse moves to every new version).
+1. The version list: each version shows its labels. Here, at the end of the lab, `production` is on v5; right after
+   this step you see only version 1 with `production` and `latest` (Langfuse moves `latest` to every new version).
+2. The text of the selected version.
 
 Check that the code sees it:
 

@@ -75,6 +75,10 @@ two earlier drafts were red, and each red was right.
 | v4 | red 16/17 | `prod-1c9f1358` asks for *five* battery makers: five bullets, against "at most 3 bullets" |
 | v5 | **green 17/17** | the text above: "even a simple one", long lists in one bullet |
 
+![runs](images/G06_runs_list.png)
+
+Run #2 is a workflow bug fixed while writing this lab; #3–#5 are v2–v4 (red); #6 is v5 (green); #7 waits for approval.
+
 ```text
 PASS  num-heat-pump-cop              baseline=FAIL  FIXED
 research-assistant v5: pass_rate 17/17 · newly failing 0 · missing 0
@@ -89,8 +93,10 @@ research-assistant v5: pass_rate 17/17 · newly failing 0 · missing 0
 ```text
 research-assistant: label production v1 -> v5
 ```
-No redeploy. The running service picks the new version within one cache period (60 s; measured here: 15 s). The UI
-shows `research-assistant v5` under each answer; `/v1/info` too.
+No redeploy. The SDK cache (60 s) is **stale-while-revalidate**: the first request after the cache expired still gets
+the old version while a background fetch brings the new one, and the next requests get v5. Measured here: `/v1/info`
+said v1, then v5 15 s later. A service that was idle for a while answered its first 3 runs with v1 (each trace
+records which version answered, so you can always tell). The UI shows `research-assistant v5` under each answer.
 
 Then a person approves the new baseline, in a pull request like any other change (it touches `evals/`, so the
 required check runs on it):
@@ -125,8 +131,8 @@ Move the label back to v5 when you are done.
 - **One source for the prompt: Langfuse.** Versions are immutable, so the version the gate tested is byte for byte
   the version that goes live. A copy in git or a fallback string in code would drift and hide which text answered.
 - **The gate is only as strong as who can move the label.** On the Hobby plan anyone with project access can set
-  `production` in the UI and skip the gate: the gate is a team rule. On paid plans, **protected labels** let only
-  admins (your CI key) move `production`. Large teams can also give production its own project and copy the
+  `production` in the UI and skip the gate: the gate is a team rule. **Protected labels** (Pro with the Teams
+  add-on, or Enterprise; not on Hobby or Core) let only project admins and owners move `production`. Large teams can also give production its own project and copy the
   released version there.
 - One run per case is noisy: v3 failed a case that v1 and v5 passed. Before you trust a red or green, rerun the case
   (`gate.py` with the version) or look at its traces; a case that flips often needs a clearer prompt or check.
