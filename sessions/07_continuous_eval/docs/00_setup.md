@@ -2,8 +2,10 @@
 
 > [← back to the README](../README.md)
 
-You need: the Session 04 repository on GitHub, Docker (Session 03), your OpenAI and Tavily keys, and a free Langfuse
-Cloud account.
+You need: the Session 04 repository on **your own GitHub account**, Docker (Session 03), your OpenAI and Tavily keys,
+and a free Langfuse Cloud account. Keep the repository **public**: on GitHub Free the branch rule and the
+`production` environment's required reviewer work on public repositories only. The keys stay safe there: they live in
+GitHub Secrets, never in the code, and pull requests from forks get no secrets.
 
 ## 1. Bring the Session 07 code into your repository
 

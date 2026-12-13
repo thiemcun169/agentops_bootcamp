@@ -39,7 +39,8 @@ step 1, Part 3.1), and the secrets of [setup step 5](00_setup.md) are set.
    **Create**. Free on public repositories; private ones need GitHub Pro.
 3. **Settings → Environments → New environment**: name `production`, **Configure environment**; tick **Required
    reviewers** and add yourself; **Deployment branches and tags** → **Protected branches only**; **Save protection
-   rules**. Without this environment `promote` runs at once, with no approval.
+   rules**. Without this environment `promote` runs at once, with no approval. Required reviewers need a public
+   repository on GitHub Free, Pro and Team ([docs](https://docs.github.com/en/actions/reference/workflows-and-actions/deployments-and-environments)).
 
 ### 4.2 Release v2: red, nothing moves
 
