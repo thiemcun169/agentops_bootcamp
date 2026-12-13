@@ -38,7 +38,7 @@ class Settings(BaseSettings):
     checkpointer: Literal["memory", "postgres"] = "memory"
     db_host: str = "localhost"  # inside Compose: the service name "postgres", never localhost
     db_port: int = 5432
-    postgres_user: str = "agent"  # same variable names as the postgres image (.env.db is shared by both services)
+    postgres_user: str = "agent"  # same variable names as the postgres image (POSTGRES_PASSWORD is in .env)
     postgres_password: SecretStr = SecretStr("")
     postgres_db: str = "agent"
 

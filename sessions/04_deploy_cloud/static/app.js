@@ -240,7 +240,8 @@ function signOut(message = "") {
 $("tab-signin").onclick = () => setMode("signin");
 $("tab-signup").onclick = () => setMode("signup");
 $("auth-form").onsubmit = submitAuth;
-$("signout").onclick = () => signOut();
+// Accounts: tell the server, so this token (and every other one of the user) stops working, not only in this tab.
+$("signout").onclick = () => { if (state.auth) api("/auth/logout", { method: "POST" }).catch(() => {}); signOut(); };
 $("new").onclick = newSession;
 $("session-id").onclick = () => navigator.clipboard?.writeText(state.sessionId);
 

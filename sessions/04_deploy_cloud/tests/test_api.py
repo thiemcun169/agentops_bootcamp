@@ -153,3 +153,21 @@ def test_daily_quota_per_user_and_for_everyone(client, alice, bob):
 def test_sessions_newest_first(client, alice):
     first, second = new_session(client, alice), new_session(client, alice)
     assert [s["session_id"] for s in client.get("/v1/sessions", headers=alice).json()] == [second, first]
+
+
+def test_sign_out_revokes_the_token(client, alice):
+    assert client.post("/auth/logout", headers=alice).status_code == 204
+    assert client.get("/v1/me", headers=alice).status_code == 401  # the same, unexpired token is refused now
+    again = sign_up(client, "alice")  # signing in again gives a token with the new version
+    assert client.get("/v1/me", headers=again).status_code == 200
+
+
+def test_repeated_wrong_passwords_lock_the_username(client, alice):
+    wrong = {"username": "alice", "password": "wrong password"}
+    for _ in range(SETTINGS.sign_in_max_failures):
+        assert client.post("/auth/token", data=wrong).status_code == 401
+    r = client.post("/auth/token", data={"username": "alice", "password": "correct horse"})
+    assert r.status_code == 429 and int(r.headers["retry-after"]) > 0  # even the right password waits
+    ghost = {"username": "nobody", "password": "x"}  # unknown names lock the same way: no hint that a name exists
+    codes = [client.post("/auth/token", data=ghost).status_code for _ in range(SETTINGS.sign_in_max_failures + 1)]
+    assert codes[-1] == 429

@@ -66,7 +66,9 @@ Billing → **Budgets & caps** → **Create new**.
 
 > [!NOTE]
 > *Spend cap enforcement* can pause Cloud Run or the Gemini API when the budget is used up, but never a VM or a disk,
-> and it reacts with a delay. A cap close to 0 would stop your service.
+> and it reacts with a delay. A spend cap counts the cost **before** credits and the free tier, so a cap close to 0
+> pauses Cloud Run after the first requests, even though you pay nothing. Lifting it takes up to an hour to
+> take effect.
 
 **Step 2 · Scope**
 

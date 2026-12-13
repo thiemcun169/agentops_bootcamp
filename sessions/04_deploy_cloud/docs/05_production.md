@@ -40,13 +40,20 @@ shows at your registrar. Certificates take up to about an hour
 
 ## From lab to production
 
+The lab is already production-shaped where it costs nothing: image by digest, secrets in Secret Manager, its own
+service account, no public IP on the database, two firewall rules, TLS to Postgres, sign-in lockout and quotas. What
+is left costs money or work:
+
 | Lab (free) | Production choice | Why, and the cost |
 |---|---|---|
-| Postgres on an e2-micro VM, you patch it, no backup | **Cloud SQL for PostgreSQL** | backups, high availability, patching. db-f1-micro $0.0105/hour (≈ $7.7/month) even when idle; db-g1-small $0.035/hour; HA doubles it ([pricing](https://cloud.google.com/sql/pricing)) |
-| VM snapshots: none | a snapshot schedule on the disk | restore after a mistake; billed per GB stored |
+| Postgres on an e2-micro VM, no backup | cheapest: a **snapshot schedule** on the disk | restore after a mistake or a broken disk; incremental, billed per GB stored (cents for this database) |
+| you install and patch Postgres yourself | **Cloud SQL for PostgreSQL** (private IP) | managed backups, point-in-time recovery, high availability, patching. db-f1-micro $0.0105/hour (≈ $7.7/month) even when idle; db-g1-small $0.035/hour; HA doubles it ([pricing](https://cloud.google.com/sql/pricing)) |
+| `DB_SSLMODE=require` with the VM's self-signed certificate | `verify-full` with your own CA certificate (or Cloud SQL's server CA) | `require` encrypts but does not prove the server is yours |
+| the `default` network | a custom VPC network with only the subnets you use | nothing allowed by default rules you did not write |
 | min instances 0 (cold starts) | min instances 1 | no cold start; the idle instance is billed all month ([pricing](https://cloud.google.com/run/pricing)) |
 | max instances 2 | raise with traffic, together with the database size and the quotas | each instance opens up to 10 database connections |
-| quotas in the app | plus a per-IP rate limit at a load balancer (Cloud Armor) | stops a flood before it reaches the app |
+| quotas and sign-in lockout in the app | plus a per-IP rate limit at a load balancer (Cloud Armor) | stops a flood before it reaches the app; billed per hour plus per request. The lockout alone can be abused: anyone who knows a username can keep it locked by sending wrong passwords |
+| one JWT secret, tokens revoked by sign-out | rotate `jwt-secret` (new version + redeploy) when a person leaves or it may have leaked | every token ever issued stops working at once |
 | plain-text logs | JSON logs with severity and trace id | Session 06 |
 
 Raise one thing at a time and watch Billing → Reports the next day.
@@ -74,13 +81,17 @@ uvx bandit -q -r src -ll                                             # Python co
 uv export --frozen --no-dev --no-hashes | grep -v '^-e' > /tmp/req.txt && uvx pip-audit -r /tmp/req.txt   # dependencies
 docker run --rm -v "$PWD:/repo" zricethezav/gitleaks:v8.24.3 git /repo        # secrets in the git history
 docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:0.58.1 image --severity HIGH,CRITICAL --ignore-unfixed agent-api:0.4.0
-git check-ignore -v .env .env.db secrets/ deploy/cloudrun.env        # each line must print a .gitignore rule
+git check-ignore -v .env deploy/cloudrun.env                         # each line must print a .gitignore rule
 ```
 What they found and what was done:
-- pip-audit: `dnspython 2.9.1` had a known vulnerability → upgraded to 2.9.2 in `uv.lock`.
+- pip-audit: `dnspython 2.9.1` had a known vulnerability → upgraded to 2.9.2 in `uv.lock`. `orjson 3.13.0` (pulled in
+  by LangGraph's checkpointer) has four advisories with **no fixed release yet**: 3.13.0 is the newest. Upgrade
+  (`uv lock --upgrade-package orjson`) and redeploy as soon as one ships; run pip-audit again before each release.
 - gitleaks: only the demo `Authorization: Bearer …` lines of the READMEs (no real key).
 - trivy: the pinned `python:3.12-slim` digest was updated; the remaining HIGH findings (OpenSSL, zstd) are fixed in
   Debian but not yet in the upstream image. Rebuild when it is: Session 05 runs this scan in CI.
 - In the code: passwords stored as Argon2 hashes, the same answer and timing for an unknown user and a wrong password,
-  tokens signed and expiring after 12 hours, the user taken from the token (never from the body), sessions filtered by
-  owner in SQL, `X-Content-Type-Options`, `X-Frame-Options` and `Referrer-Policy` headers, no key in the image.
+  5 wrong passwords lock a username for 15 minutes (known or not, so the lock does not reveal which names exist),
+  tokens signed, expiring after 12 hours and revoked by sign-out, the user taken from the token (never from the body),
+  sessions filtered by owner in SQL, TLS to the database, `X-Content-Type-Options`, `X-Frame-Options` and
+  `Referrer-Policy` headers, no key in the image or in the service config.

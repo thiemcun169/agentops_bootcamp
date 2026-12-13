@@ -49,12 +49,23 @@ Security → **Secret Manager** → **Create secret**. Values never go into the 
 
 1. The five secrets.
 
-A secret has **versions**. To change a key: **+ New version** → point the service at it → destroy the old version.
+A secret has **versions**. The service pins one version number (Part 6): Cloud Run reads it into an environment
+variable when an instance **starts**, so a new version is used only after a redeploy.
 
 ![versions](images/B10_secret_versions.png)
 
 1. Version 2: **Enabled**, used by the service.
 2. Version 1: **Destroyed** (the old, expired key).
+
+> [!TIP]
+> **Changing a key** (expired, leaked, or every few months):
+> 1. **+ New version** with the new value.
+> 2. Service → **Edit & deploy new revision** → *Variables & Secrets* → that secret → version **2** → **Deploy**.
+> 3. Check the app, then **Disable** version 1 (reversible). **Destroy** it once no revision you may roll back to
+>    uses it: such a revision can no longer start. A leaked key is revoked at the provider (OpenAI, Tavily) at once.
+>
+> `latest` instead of a number would pick up new versions silently and make a rollback run a different key: pin it
+> ([Cloud Run secrets](https://docs.cloud.google.com/run/docs/configuring/services/secrets)).
 
 ### 5.2 Service account
 
@@ -138,6 +149,7 @@ Open the sections further down the form and fill them in:
    | `CHECKPOINTER` | `postgres` |
    | `DB_HOST` | the VM's internal IP, e.g. `10.128.0.2` |
    | `FORWARDED_ALLOW_IPS` | `*` |
+   | `DB_SSLMODE` | `require` |
 
 2. **Secrets exposed as environment variables** (pin a version number)
 
@@ -174,6 +186,8 @@ Click **Create**. About a minute later the service page shows the URL:
 | Startup `/ready` | traffic only after the agent and the database answer (timeout 3 s: `/ready` waits up to 2 s for Postgres) |
 | Liveness `/health` | calls nothing, so a slow database does not restart every instance |
 | Direct VPC egress, private IPs only | 10.x.x.x goes to the VM; OpenAI and Tavily go out directly; no Serverless VPC connector (a VM billed all the time) |
+| `DB_SSLMODE=require` | the password and the data are encrypted on the way to the VM; the VM refuses connections without TLS (`hostssl`). `require` does not check the server's certificate (self-signed): see [Going further](05_production.md#from-lab-to-production) |
+| Secrets pinned to a version | an instance reads them at start-up; `gcloud run services describe` shows only the secret name and version, never the value |
 | `FORWARDED_ALLOW_IPS=*` | Cloud Run ends HTTPS in front of the container; without it the redirect `/ui` → `/ui/` points to `http://` |
 | Min 0, max 2 | no charge when idle; caps cost and load on the e2-micro |
 
@@ -187,7 +201,7 @@ editor shows the **latest** revision, which is not always the one serving traffi
 ```bash
 gcloud run deploy agent-api --image=$IMAGE_DIGEST --region=us-central1 \
  --service-account=$SA_EMAIL --cpu=1 --memory=512Mi --min=0 --max=2 \
- --set-env-vars=APP_ENV=prod,CHECKPOINTER=postgres,DB_HOST=$DB_HOST,FORWARDED_ALLOW_IPS='*' \
+ --set-env-vars=APP_ENV=prod,CHECKPOINTER=postgres,DB_HOST=$DB_HOST,DB_SSLMODE=require,FORWARDED_ALLOW_IPS='*' \
  --set-secrets=OPENAI_API_KEY=openai-api-key:1,TAVILY_API_KEY=tavily-api-key:1,POSTGRES_PASSWORD=db-password:1,JWT_SECRET=jwt-secret:1,INVITE_CODE=invite-code:1 \
  --network=default --subnet=default --vpc-egress=private-ranges-only \
  --startup-probe=httpGet.path=/ready,timeoutSeconds=3,periodSeconds=5,failureThreshold=12 \
@@ -224,8 +238,11 @@ curl -s $URL/v1/me -H "Authorization: Bearer $TOKEN"
 {"user_id":"thiem","name":"Thiêm","runs_today":0,"runs_per_day":10}
 ```
 
-- `"database":"ok"`: Cloud Run reaches Postgres on the VM through the VPC network.
+- `"database":"ok"`: Cloud Run reaches Postgres on the VM through the VPC network, over TLS.
 - Without the invite code, `POST /auth/signup` answers **403** *Sign-up needs a valid invite code*.
+- No key in the service config (the cloud version of Session 03's `docker inspect`):
+  `gcloud run services describe agent-api --format=export | grep -cE 'sk-|tvly-'` prints `0`.
+- **Sign out** in the UI ends the sign-in on the server too: the old token now gets **401**.
 
 ---
 

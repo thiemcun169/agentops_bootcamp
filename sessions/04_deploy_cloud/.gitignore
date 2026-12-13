@@ -1,9 +1,10 @@
 # secrets: never commit them
 .env
-.env.db
-# Session 04: the deploy variables and the token file uploaded to Secret Manager
-deploy/cloudrun.env
+.env.*
+!.env.example
 secrets/
+# Session 04: the gcloud variables (project, image, DB_HOST)
+deploy/cloudrun.env
 
 # environments and caches
 .venv/

@@ -4,10 +4,8 @@ venvAO*
 .env
 .env.*
 !.env.example
-!.env.db.example
 secrets/
 deploy/
-docs/
 .git
 __pycache__/
 *.pyc
@@ -15,3 +13,4 @@ __pycache__/
 .ruff_cache/
 .vscode/
 tests/
+docs/

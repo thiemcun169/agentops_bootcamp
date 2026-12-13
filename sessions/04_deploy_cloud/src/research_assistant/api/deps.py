@@ -31,9 +31,11 @@ AccountsDep = Annotated[Accounts, Depends(get_accounts)]
 async def get_current_user(request: Request, settings: SettingsDep, accounts: AccountsDep,
                            cred: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer)]) -> str:
     """The user_id comes from the signed token, never from the request body."""
-    user_id = decode_access_token(cred.credentials, settings) if cred else None
-    if user_id is None or await accounts.get(user_id) is None:  # bad/expired token, or account deleted since
+    claims = decode_access_token(cred.credentials, settings) if cred else None
+    account = await accounts.get(claims[0]) if claims else None
+    if account is None or account.token_version != claims[1]:  # bad/expired token, account deleted, or signed out
         raise HTTPException(401, "Missing, invalid or expired token", headers={"WWW-Authenticate": "Bearer"})
+    user_id = account.user_id
     user_id_var.set(user_id)  # every log line of this request now carries user_id
     request.state.user_id = user_id  # read back by the request_id middleware for its own log line
     return user_id

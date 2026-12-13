@@ -1,7 +1,8 @@
 """Settings read from environment variables, then from the session's `.env` (pydantic-settings).
 
-12-factor config: the code is identical in dev, staging and prod; only the environment changes.
-A real environment variable wins over the same key in `.env`.
+12-factor config: the code is identical in dev, staging and prod; only the source of the values changes.
+Dev: `.env` (Compose passes it with env_file). Cloud Run: each Secret Manager secret becomes an environment variable
+of the container when an instance starts. A real environment variable wins over the same key in `.env`.
 """
 from functools import lru_cache
 from pathlib import Path
@@ -37,13 +38,18 @@ class Settings(BaseSettings):
     checkpointer: Literal["memory", "postgres"] = "memory"
     db_host: str = "localhost"  # Compose: the service name "postgres"; Cloud Run: the internal IP of the Postgres VM (10.x.x.x)
     db_port: int = 5432
-    postgres_user: str = "agent"  # same variable names as the postgres image (.env.db is shared by both services)
+    # TLS to Postgres. prefer: TLS if the server offers it (the local Compose Postgres does not).
+    # Cloud Run sets require: the VM's pg_hba.conf accepts only TLS connections (hostssl).
+    db_sslmode: Literal["disable", "prefer", "require", "verify-ca", "verify-full"] = "prefer"
+    postgres_user: str = "agent"  # same variable names as the postgres image (POSTGRES_PASSWORD is in .env)
     postgres_password: SecretStr = SecretStr("")
     postgres_db: str = "agent"
 
     # ── Accounts and quotas (new in Session 04): the URL is public, the model key is yours ──
     jwt_secret: SecretStr = SecretStr("")  # signs the access tokens; required when APP_ENV=prod (Secret Manager)
-    access_token_minutes: int = 720        # a sign-in lasts 12 hours
+    access_token_minutes: int = 720        # a sign-in lasts 12 hours (or until Sign out)
+    sign_in_max_failures: int = 5          # wrong passwords in a row for one username, then...
+    sign_in_lock_minutes: int = 15         # ...that username cannot sign in for this long (429): no password guessing
     invite_code: SecretStr = SecretStr("")  # empty: anyone can sign up (up to MAX_USERS); set: sign-up needs the code
     max_users: int = 20                    # accounts that can exist; sign-up answers 403 after that
     runs_per_user_per_day: int = 10        # a run is several model and search calls: this caps one user
@@ -53,7 +59,8 @@ class Settings(BaseSettings):
     def db_url(self) -> str:
         """libpq connection string (make_conninfo quotes special characters); never log it: it holds the password."""
         return make_conninfo(host=self.db_host, port=self.db_port, user=self.postgres_user,
-                             password=self.postgres_password.get_secret_value(), dbname=self.postgres_db)
+                             password=self.postgres_password.get_secret_value(), dbname=self.postgres_db,
+                             sslmode=self.db_sslmode)
 
 
 @lru_cache  # read .env once per process, not on every request

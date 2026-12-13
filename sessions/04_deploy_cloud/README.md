@@ -8,7 +8,7 @@ The Session 03 image runs on **Google Cloud** behind a public HTTPS URL, at no c
 
 - **Cloud Run** runs the agent API (stateless, scales to 0).
 - A free-tier **Compute Engine VM** (e2-micro) runs PostgreSQL with **no public IP**; Cloud Run reaches it through the
-  VPC network (Direct VPC egress).
+  VPC network (Direct VPC egress), over TLS. The firewall allows only Postgres from the subnet and SSH through IAP.
 - **Artifact Registry** stores the image, **Secret Manager** the keys, and the service runs as its own **service
   account**.
 - Because the URL is public and the model key is yours, the app gets **accounts** (sign-up with an invite code, sign-in)
@@ -40,11 +40,14 @@ Names used everywhere: region `us-central1` (zone `us-central1-a`), VM `agent-pg
 | What | Why |
 |---|---|
 | Accounts: `POST /auth/signup` (invite code, `MAX_USERS`), `POST /auth/token` (JWT), passwords as Argon2 hashes; `data/users.json` and its demo tokens are gone | the demo tokens are public in this repository; on a public URL they would spend your key |
+| `POST /auth/logout` revokes every token of the user; 5 wrong passwords lock a username for 15 min (`429`) | a JWT stays valid until it expires unless the server can refuse it; stops password guessing |
+| `DB_SSLMODE` (`prefer` locally, `require` on Cloud Run) | the database password crosses the network encrypted |
 | Daily quotas per user and for everyone (`RUNS_PER_USER_PER_DAY`, `RUNS_PER_DAY`), counted in Postgres, `429` + `Retry-After`; `GET /v1/me` shows them | a cap on the bill even if many people use the URL |
 | `/v1/info` returns `revision` (`K_REVISION`, set by Cloud Run) | see which revision answered |
 | Dockerfile `HEALTHCHECK` reads `PORT` | Cloud Run sets `PORT=8080` |
 | Security headers (`nosniff`, `DENY` framing, `same-origin` referrer) | the UI is on the internet |
 | `deploy/`: `cloudrun.env.example`, `postgres-vm-startup.sh` | names for gcloud; the VM's startup script |
+| `compose.yaml`, `.env`: unchanged from Session 03 (one `.env` with the keys and `POSTGRES_PASSWORD`) | local runs work as before; on Cloud Run the same names come from Secret Manager |
 
 The UI is the same as Session 03: it detects the accounts and shows **Create account / Sign in** instead of a token
 field. Sessions are listed in the sidebar with their id; a refresh reopens the current one.
@@ -58,14 +61,15 @@ field. Sessions are listed in the sidebar with their id; a refresh reopens the c
 3. In this folder:
    ```bash
    export UV_PROJECT_ENVIRONMENT=venvAO04 && uv sync --frozen
-   uv run pytest -q                                   # 32 passed (no key, no Docker, no cloud)
+   uv run pytest -q                                   # 36 passed (no key, no Docker, no cloud)
    docker build --platform linux/amd64 -t agent-api:0.4.0 .
    ```
 4. `cp deploy/cloudrun.env.example deploy/cloudrun.env`, set `PROJECT_ID` (and `DB_HOST` after Part 3), then in each
    new terminal: `set -a && source deploy/cloudrun.env && set +a`.
 
-Run it locally first if you like: `docker compose up -d --build`, open <http://localhost:8000/ui>, create an account
-(no invite code unless you set `INVITE_CODE` in `.env`).
+Run it locally first if you like, with the `.env` of Session 03 (keys and `POSTGRES_PASSWORD`):
+`docker compose up -d --build`, open <http://localhost:8000/ui>, create an account (no invite code unless you set
+`INVITE_CODE` in `.env`).
 
 ## Troubleshooting
 
@@ -74,6 +78,9 @@ Run it locally first if you like: `docker compose up -d --build`, open <http://l
 | Card declined at sign-up | prepaid, virtual or OTP debit card; use another card in your name, VPN off |
 | Revision fails: `JWT_SECRET is required when APP_ENV=prod` | add the `jwt-secret` secret as `JWT_SECRET` |
 | Revision fails: `PoolTimeout … connection failed` | `DB_HOST` wrong, VPC egress missing, or firewall / `pg_hba.conf` does not allow 10.128.0.0/20 |
+| Log: `no pg_hba.conf entry … no encryption` | `DB_SSLMODE=require` missing on the service: the VM accepts only TLS |
+| Console **SSH** to the VM times out | firewall rule `allow-ssh-from-iap` (tcp:22 from 35.235.240.0/20) missing |
+| Sign-in `429 Too many failed sign-ins` | 5 wrong passwords for that username: wait 15 min (`Retry-After`) |
 | Revision fails: `Permission denied on secret` | grant **Secret Manager Secret Accessor** to `agent-api-runtime` on that secret |
 | `exec format error` in the logs | image built on Apple Silicon without `--platform linux/amd64` |
 | Sign-up `403` | wrong invite code, or `MAX_USERS` reached |

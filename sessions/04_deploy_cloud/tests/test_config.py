@@ -48,3 +48,9 @@ def test_db_url_uses_the_service_name_and_hides_the_password():
                         db_host="postgres", postgres_password="p@ss word")
     assert "host=postgres" in settings.db_url and "port=5432" in settings.db_url
     assert "p@ss word" not in str(settings.model_dump())  # SecretStr: printed settings never show it
+
+
+def test_db_tls_mode_is_passed_to_the_driver():
+    local = Settings(_env_file=None, openai_api_key="k", tavily_api_key="k")
+    cloud = Settings(_env_file=None, openai_api_key="k", tavily_api_key="k", db_sslmode="require")
+    assert "sslmode=prefer" in local.db_url and "sslmode=require" in cloud.db_url  # Cloud Run sets DB_SSLMODE=require

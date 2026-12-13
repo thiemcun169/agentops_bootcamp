@@ -1,6 +1,7 @@
 # secrets: never commit them
 .env
-.env.db
+.env.*
+!.env.example
 
 # environments and caches
 .venv/

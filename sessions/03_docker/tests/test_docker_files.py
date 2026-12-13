@@ -19,3 +19,10 @@ def test_secrets_stay_out_of_the_build_context():
 def test_compose_reaches_postgres_by_service_name():
     compose = (ROOT / "compose.yaml").read_text(encoding="utf-8")
     assert "DB_HOST: postgres" in compose and "condition: service_healthy" in compose
+
+
+def test_postgres_gets_only_its_password():
+    compose = (ROOT / "compose.yaml").read_text(encoding="utf-8")
+    postgres = compose.split("  postgres:\n", 1)[1]
+    assert "env_file" not in postgres  # the model keys stay out of the database container
+    assert "POSTGRES_PASSWORD: ${POSTGRES_PASSWORD" in postgres

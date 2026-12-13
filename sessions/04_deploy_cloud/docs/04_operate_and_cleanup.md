@@ -77,11 +77,12 @@ Then delete the `MODEL` variable, **Redeploy**, and **Manage traffic** → **Sen
 
 ## 8.1 Limits that protect your key
 
-The URL is public and the OpenAI and Tavily keys are yours. Four layers, from the app outwards:
+The URL is public and the OpenAI and Tavily keys are yours. Five layers, from the app outwards:
 
 | Layer | Setting | What it stops |
 |---|---|---|
 | 👤 Accounts | `INVITE_CODE`, `MAX_USERS=20` | strangers creating accounts |
+| 🔐 Sign-in | 5 wrong passwords for one username → that username waits 15 min (**429**); **Sign out** revokes every token of the user | password guessing; a copied token after sign-out |
 | 🔢 Daily quotas | `RUNS_PER_USER_PER_DAY=10`, `RUNS_PER_DAY=30` (UTC day, counted in Postgres) | one user or everyone together running without end: run 11 gets **429** + `Retry-After` |
 | ☁️ Cloud Run | max **2** instances · question ≤ 2000 characters · run ≤ 120 s | load and the cost of one request |
 | 💳 Providers | OpenAI: separate project → Project settings → **Limits** → monthly limit + **Enforce a hard limit** · Tavily: free plan (1,000 searches/month) | a bill above your limit, even with a bug in the app |
@@ -119,7 +120,7 @@ deploys to this service again.
 ```bash
 gcloud run services delete agent-api --region=us-central1
 gcloud compute instances delete agent-pg-vm --zone=us-central1-a       # deletes its boot disk too
-gcloud compute firewall-rules delete allow-postgres-from-subnet
+gcloud compute firewall-rules delete allow-postgres-from-subnet allow-ssh-from-iap
 gcloud artifacts repositories delete agentops --location=us-central1
 for s in openai-api-key tavily-api-key db-password jwt-secret invite-code; do gcloud secrets delete $s --quiet; done
 gcloud iam service-accounts delete $SA_EMAIL

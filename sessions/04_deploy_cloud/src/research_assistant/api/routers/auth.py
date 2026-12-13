@@ -1,4 +1,4 @@
-"""Accounts: sign up, sign in (OAuth2 password flow, so the Authorize button of /docs works too)."""
+"""Accounts: sign up, sign in (OAuth2 password flow, so the Authorize button of /docs works too), sign out."""
 import logging
 import secrets
 from typing import Annotated
@@ -6,7 +6,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.security import OAuth2PasswordRequestForm
 
-from research_assistant.api.deps import AccountsDep, SettingsDep
+from research_assistant.api.deps import AccountsDep, CurrentUser, SettingsDep
 from research_assistant.core.security import create_access_token, hash_password, verify_password
 from research_assistant.schemas import AuthConfig, Me, SignupRequest, Token
 from research_assistant.services.accounts import Account
@@ -37,9 +37,20 @@ async def signup(body: SignupRequest, settings: SettingsDep, accounts: AccountsD
 @router.post("/token")
 async def login(form: Annotated[OAuth2PasswordRequestForm, Depends()], settings: SettingsDep,
                 accounts: AccountsDep) -> Token:
-    account = await accounts.get(form.username.strip().lower())
+    username = form.username.strip().lower()
+    if wait := await accounts.locked_for(username):  # checked before the password: a locked name cannot be guessed
+        raise HTTPException(429, "Too many failed sign-ins. Try again later.", headers={"Retry-After": str(wait)})
+    account = await accounts.get(username)
     if not verify_password(form.password, account.password_hash if account else None):
+        await accounts.sign_in_failed(username, settings.sign_in_max_failures, settings.sign_in_lock_minutes)
         logger.warning("sign-in failed")  # the username is not logged: it may be a mistyped password
         raise HTTPException(401, "Incorrect username or password", headers={"WWW-Authenticate": "Bearer"})
-    token, expires_in = create_access_token(account.user_id, settings)
+    await accounts.sign_in_succeeded(username)
+    token, expires_in = create_access_token(account.user_id, account.token_version, settings)
     return Token(access_token=token, expires_in=expires_in)
+
+
+@router.post("/logout", status_code=204)
+async def logout(user_id: CurrentUser, accounts: AccountsDep) -> None:
+    """Sign out everywhere: every token of this user issued so far is refused from now on."""
+    await accounts.revoke_tokens(user_id)

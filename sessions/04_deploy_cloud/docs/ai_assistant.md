@@ -47,10 +47,15 @@ run, artifactregistry, secretmanager and compute APIs. Show me the enabled list 
 ```text
 Use the compute-vm-creation and gcloud skills. In <PROJECT_ID>, zone us-central1-a, create VM agent-pg-vm:
 e2-micro, Debian 13, 30 GB *standard* persistent disk (free tier; not balanced), network tag postgres,
-startup script from deploy/postgres-vm-startup.sh. Do not reserve a static IP.
-When the startup script has finished, connect over SSH and create database "agent" owned by user "agent" with the
-password stored in Secret Manager secret db-password. Then remove the VM's external IP.
-Print the VM's internal IP at the end.
+startup script from deploy/postgres-vm-startup.sh, no service account, no snapshot schedule, no Ops Agent.
+Do not reserve a static IP.
+Firewall on network default: create allow-postgres-from-subnet (tcp:5432 from 10.128.0.0/20) and allow-ssh-from-iap
+(tcp:22 from 35.235.240.0/20), both for target tag postgres; then delete default-allow-ssh, default-allow-rdp,
+default-allow-icmp and default-allow-internal after I confirm.
+When the startup script has finished (serial port output shows "Finished google-startup-scripts"), remove the VM's
+external IP. Then connect with gcloud compute ssh --tunnel-through-iap and create database "agent" owned by user
+"agent" with the password stored in Secret Manager secret db-password.
+Print the VM's internal IP and the firewall rules at the end.
 ```
 
 **Part 4: image**
@@ -73,7 +78,7 @@ roles/secretmanager.secretAccessor on each of the five secrets only (not on the 
 ```text
 Use the cloud-run-basics and gcloud skills. Deploy Cloud Run service agent-api in us-central1 from the image
 digest of Part 4, service account agent-api-runtime, max instances 2, min instances 0, 1 vCPU, 512 MiB,
-request-based billing. Env: APP_ENV=prod, CHECKPOINTER=postgres, DB_HOST=<VM internal IP>, FORWARDED_ALLOW_IPS=*.
+request-based billing. Env: APP_ENV=prod, CHECKPOINTER=postgres, DB_HOST=<VM internal IP>, DB_SSLMODE=require, FORWARDED_ALLOW_IPS=*.
 Secrets as env vars (version 1): OPENAI_API_KEY, TAVILY_API_KEY, POSTGRES_PASSWORD, JWT_SECRET, INVITE_CODE. Direct VPC egress on network default, subnet default,
 private ranges only. Startup probe GET /ready (timeout 3 s), liveness probe GET /health.
 Allow unauthenticated invocations. Then curl /health and /ready.
@@ -88,7 +93,7 @@ Use the gcloud skill. List the revisions of agent-api and send 100% of traffic t
 ```text
 Use the gcloud skill. In <PROJECT_ID>, list everything this lab created (Cloud Run service agent-api, VM
 agent-pg-vm and its disk, Artifact Registry repo agentops, the five secrets, service account agent-api-runtime)
-and the firewall rule allow-postgres-from-subnet, and delete them after I confirm. Keep the project and its budget.
+and the firewall rules allow-postgres-from-subnet and allow-ssh-from-iap, and delete them after I confirm. Keep the project and its budget.
 ```
 
 ## 3. What to check after the agent

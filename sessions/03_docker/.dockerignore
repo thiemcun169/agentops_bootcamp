@@ -4,8 +4,6 @@ venvAO*
 .env
 .env.*
 !.env.example
-!.env.db.example
-secrets/
 .git
 __pycache__/
 *.pyc
