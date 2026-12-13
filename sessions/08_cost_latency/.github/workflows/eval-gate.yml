@@ -1,0 +1,77 @@
+# Eval gate for code: on every pull request that can change the agent's answers (code, evals, dependencies), run the
+# regression dataset with the prompt now under `production` and compare each case with evals/approved-baseline.json.
+# Make the job `regression` a required status check of main: a case that passed and now fails blocks the merge.
+# Prompt changes do not come through git: they are gated by prompt-release.yml.
+# https://langfuse.com/docs/evaluation/experiments/experiments-ci-cd
+name: eval-gate
+on:
+  pull_request:  # every PR: a required check skipped by a `paths` filter stays "pending" and blocks the merge
+  workflow_dispatch:  # rerun the gate on main by hand (e.g. after a change in the dataset or the judge)
+
+concurrency:  # a new push to the same PR cancels the run in progress: each run costs model tokens
+  group: eval-gate-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  pull-requests: write  # the action posts the result as a PR comment
+
+jobs:
+  changes:  # does this PR touch what can change the agent's answers? Docs-only PRs skip the paid run.
+    runs-on: ubuntu-latest
+    outputs:
+      agent: ${{ steps.diff.outputs.agent }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          fetch-depth: 2  # the PR merge commit and its base
+          persist-credentials: false
+      - id: diff
+        env:
+          AGENT_PATHS: '^(src/|evals/|pyproject\.toml$|uv\.lock$)'
+        run: |
+          if [ "$GITHUB_EVENT_NAME" != pull_request ] || git diff --name-only HEAD^1 HEAD | grep -qE "$AGENT_PATHS"; then
+            echo "agent=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "agent=false" >> "$GITHUB_OUTPUT"
+          fi
+
+  regression:  # the required check; a job skipped by its `if` counts as passed
+    needs: changes
+    if: needs.changes.outputs.agent == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:  # read by the app's Settings inside the experiment
+      OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+      TAVILY_API_KEY: ${{ secrets.TAVILY_API_KEY }}
+      LANGFUSE_PUBLIC_KEY: ${{ secrets.LANGFUSE_PUBLIC_KEY }}
+      LANGFUSE_SECRET_KEY: ${{ secrets.LANGFUSE_SECRET_KEY }}
+      LANGFUSE_BASE_URL: ${{ vars.LANGFUSE_BASE_URL }}
+    steps:
+      - name: Stop if the secrets are missing  # pull requests from forks get none; a skipped job would count as passed
+        if: env.OPENAI_API_KEY == '' || env.LANGFUSE_SECRET_KEY == ''
+        run: echo "::error::No secrets for this run (fork PR?). A maintainer runs the gate on a branch of this repo." && exit 1
+      # Every action pinned to a commit: a moved tag cannot change what runs with your keys.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
+        with:
+          version: "0.13.6"  # same uv as the Dockerfile
+      - name: Install the locked environment
+        run: |
+          uv sync --locked
+          echo "$PWD/.venv/bin" >> "$GITHUB_PATH"  # the action runs the project's python
+      - name: Dataset version of the approved baseline
+        id: baseline
+        run: echo "dataset_version=$(jq -r .dataset_version evals/approved-baseline.json)" >> "$GITHUB_OUTPUT"
+      - uses: langfuse/experiment-action@0a6ce59e6ebb0c21ec4d35c372b819ce8f65eaea  # v1.0.13
+        with:
+          langfuse_public_key: ${{ secrets.LANGFUSE_PUBLIC_KEY }}
+          langfuse_secret_key: ${{ secrets.LANGFUSE_SECRET_KEY }}
+          langfuse_base_url: ${{ vars.LANGFUSE_BASE_URL }}
+          experiment_path: evals/gate.py
+          dataset_name: research-assistant-cases
+          dataset_version: ${{ steps.baseline.outputs.dataset_version }}  # the items the baseline was scored on
+          should_skip_sdk_installation: "true"  # langfuse comes from uv.lock, same version as the app
+          github_token: ${{ github.event_name == 'pull_request' && github.token || '' }}  # empty: no PR to comment on

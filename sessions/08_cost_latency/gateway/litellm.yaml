@@ -1,0 +1,10 @@
+# LiteLLM proxy (the AI gateway of Session 08). Models, fallbacks and keys are added in the admin UI
+# (http://localhost:4000/ui) and stored in Postgres; the README walks through every page.
+# Docs: https://docs.litellm.ai/docs/proxy/docker_quick_start
+litellm_settings:
+  num_retries: 2
+  request_timeout: 60
+
+general_settings:
+  master_key: os.environ/LITELLM_MASTER_KEY   # admin login of the UI; never given to an app
+  database_url: os.environ/DATABASE_URL       # models, keys, spend and budgets are stored here

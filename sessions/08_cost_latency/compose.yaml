@@ -1,0 +1,65 @@
+# docker compose up -d --build: Postgres starts first; agent-api waits until it is healthy.
+# One .env (gitignored) holds the keys and POSTGRES_PASSWORD. Compose also reads it to fill ${...} below.
+services:
+  agent-api:
+    build: .
+    image: agent-api:0.8.0
+    env_file: .env           # keys and settings, given to the container at start (never built into the image)
+    environment:
+      DB_HOST: postgres      # the service name, resolved by Compose DNS (not localhost)
+      CHECKPOINTER: postgres
+      LANGFUSE_TRACING_ENVIRONMENT: production   # Session 07: this service stands in for the deployed one
+    ports:
+      - "${API_PORT:-8000}:8000"   # host port: set API_PORT in .env if 8000 is taken
+    depends_on:            # start only when Postgres answers pg_isready
+      postgres:
+        condition: service_healthy
+        restart: true
+    develop:  # docker compose watch
+      watch:
+        - action: sync+restart
+          path: ./src
+          target: /app/src
+        - action: rebuild
+          path: pyproject.toml
+        - action: rebuild
+          path: uv.lock
+
+  postgres:
+    image: postgres:18
+    environment:             # only what Postgres needs, not the model keys
+      POSTGRES_USER: agent
+      POSTGRES_DB: agent
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+    volumes:
+      - pgdata:/var/lib/postgresql   # postgres:18 keeps its data under this path
+      - ./gateway/initdb:/docker-entrypoint-initdb.d:ro   # Session 08: creates the gateway's database (new volume only)
+    healthcheck:           # what "postgres is healthy" means
+      test: pg_isready -U agent
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  # ── Session 08: the AI gateway (LiteLLM proxy): models, fallbacks and keys are set in its admin UI ──
+  # Pinned by version AND digest: litellm 1.82.7/1.82.8 (03/2026) and 1.107.0 (10/2026, Docker images included) were
+  # published with credential-stealing code. Read https://github.com/BerriAI/litellm/security/advisories before a bump.
+  gateway:
+    image: ghcr.io/berriai/litellm:v1.112.3@sha256:316c6ca078b508527a05db43293262aef49b13b1e018259c7628bfc9f5c25799
+    command: ["--config", "/app/config.yaml", "--port", "4000"]
+    volumes:
+      - ./gateway/litellm.yaml:/app/config.yaml:ro
+    environment:             # only what the gateway needs, from the same .env
+      OPENAI_API_KEY: ${OPENAI_API_KEY}
+      LITELLM_MASTER_KEY: ${LITELLM_MASTER_KEY:?set it in .env (docs/00_setup.md)}
+      LITELLM_SALT_KEY: ${LITELLM_SALT_KEY:?set it in .env (docs/00_setup.md)}
+      DATABASE_URL: postgresql://agent:${POSTGRES_PASSWORD}@postgres:5432/litellm
+      STORE_MODEL_IN_DB: "True"   # models, fallbacks and keys added in the UI are kept in Postgres
+    ports:
+      - "127.0.0.1:4000:4000"     # this machine only
+    profiles: [gateway]           # started only with: docker compose --profile gateway up -d
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+volumes:
+  pgdata:
