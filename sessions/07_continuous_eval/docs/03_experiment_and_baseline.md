@@ -77,7 +77,7 @@ Nothing to undo: v2 sits in Langfuse without a label, and no service reads it.
 
 ## Check
 
-- `evals/approved-baseline.json` exists with 17 cases (16 true, 1 false).
+- `evals/approved-baseline.json` exists with 17 cases (16 true, 1 false). (The file in this folder is the later v5 baseline from Part 4: 17 true.)
 - Two experiment runs on `research-assistant-cases`: v1 16/17, v2 6/17.
 
 ## Why

@@ -19,4 +19,8 @@
 | CI: `No secrets for this run (fork PR?)` | PRs from forks get no secrets: push the branch to the repository itself |
 | CI check `regression` missing from the branch rule list | it appears after the workflow has run once: open a PR first |
 | `prompt-release` waits | the `production` environment needs your approval: **Review deployments** |
+| `prompt-release` not in **Actions → Run workflow** | a manual workflow appears only once its file is on the default branch |
+| `prompt-release`: `Branch "x" is not allowed to deploy to production` | the environment allows protected branches only: run the workflow from `main` |
+| `prompt-release`: `version must be a number` | type the Langfuse version number (`5`), not `v5` |
+| `/v1/info` still shows the old version after a release | the SDK cache (60 s) refreshes in the background: ask again after a minute |
 | `RegressionError` on cases you did not touch | run-to-run variance: read both traces; if the baseline passed by luck, approve a new baseline after review |

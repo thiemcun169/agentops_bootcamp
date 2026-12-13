@@ -30,8 +30,8 @@ Run it from a scheduled workflow (`on: schedule`) next to `review_queue.py`.
 ## Trigger the gate when someone edits a prompt in the UI
 
 Langfuse **prompt webhooks** fire when a version is created or a label moves. Point one at a GitHub
-`repository_dispatch` to run the gate on UI edits too, or post label moves to Slack so nobody moves `production`
-silently. [Webhooks](https://langfuse.com/docs/prompt-management/features/webhooks-slack-integrations)
+`repository_dispatch` (add it to `prompt-release.yml` `on:`) so every new version is gated without anyone typing its
+number, or post label moves to Slack so nobody moves `production` silently. [Webhooks](https://langfuse.com/docs/prompt-management/features/webhooks-slack-integrations)
 
 ## Separate projects for production
 

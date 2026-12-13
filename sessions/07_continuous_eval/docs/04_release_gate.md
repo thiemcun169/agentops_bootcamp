@@ -2,8 +2,8 @@
 
 > [← back to the README](../README.md)
 
-**You learn:** how a prompt change goes to production like code: a pull request, a required eval check, an approved
-release that moves the `production` label, and a rollback that takes seconds.
+**You learn:** how a prompt version written in Langfuse goes to production behind a gate and an approval, how code
+changes are gated by a required check, and how a rollback takes one minute without a redeploy.
 
 ![release flow](images/release_flow.png)
 
@@ -11,98 +11,126 @@ release that moves the `production` label, and a rollback that takes seconds.
 
 | File | Where | What to notice |
 |---|---|---|
-| `.github/workflows/eval-gate.yml` | `on`, `concurrency` | runs on PRs that touch code, the prompt, evals or dependencies; a new push cancels the old run |
-| same file | steps | stop if no secrets (fork PRs); actions pinned by commit; `sync` → `PROMPT_VERSION`; `dataset_version` from the baseline |
-| `.github/workflows/prompt-release.yml` | `environment: production` | after the merge, a reviewer approves, then `promote` moves the label; by hand with a version = rollback |
+| `.github/workflows/prompt-release.yml` | `on`, `jobs` | run by hand with a Langfuse version: `gate` tests exactly that version, `promote` waits for the `production` environment's reviewer |
+| same file | `Check the input` | the version is read from `env` and must be a number: nothing typed in the form reaches a shell script |
+| `.github/workflows/eval-gate.yml` | `on`, `concurrency` | runs on PRs that touch code, evals or dependencies, with the prompt under `production`; a new push cancels the old run |
+| both files | steps | stop if no secrets (fork PRs); actions pinned by commit; `dataset_version` from the baseline |
 | `evals/prompt_release.py` | `promote` | `update_prompt(name, version, new_labels=["production"])` |
+
+Two kinds of change, two paths, one gate:
+
+| What changes | Where it is written | What runs the gate | What goes live |
+|---|---|---|---|
+| Prompt text | Langfuse, a new version without a label | `prompt-release` (you type the version) | the label moves to that version (after approval) |
+| Code, evals, dependencies | a pull request | `eval-gate` (required check `regression`) | the merge, then your normal deploy |
 
 ## Do it
 
-### 4.1 Protect `main`
+### 4.1 Protect `main` and the release
 
 **Settings → Branches**: rule for `main`, **Require status checks to pass before merging** → `regression`.
-**Settings → Environments → production**: **Required reviewers** → you.
+**Settings → Environments → New environment** `production`: **Required reviewers** → you; **Deployment branches** →
+protected branches only (a release can only run from `main`).
 
 ![branch rule](images/G01_branch_rule.png)
 
 ![environment](images/G02_environment.png)
 
-### 4.2 A red pull request
+### 4.2 Release v2: red, nothing moves
 
-```bash
-git switch -c short-answers
-cp prompts/candidates/short_answers.txt prompts/research-assistant.txt
-git commit -am "Prompt: shorter answers for the mobile app" && git push -u origin short-answers
-gh pr create --fill
+**Actions → prompt-release → Run workflow**, version `2`:
+
+![run workflow](images/G03_run_workflow.png)
+
+```text
+FAIL  mixed-ev-range-winter          baseline=PASS  REGRESSION
+…
+FAIL  prod-1c9f1358                  baseline=PASS  REGRESSION
+research-assistant v2: pass_rate 6/17 · newly failing 10 · missing 0
+Error: Experiment run failed: 1 regression(s), 0 script error(s).
 ```
-The check `regression` fails; the action comments on the PR:
+`gate` fails, `promote` is **skipped**: the label stays on v1 and the service never saw v2.
 
-![red PR](images/G03_pr_red.png)
+### 4.3 A candidate that fixes the known failure
 
-1. `RegressionError`: 10 cases that passed now fail.
-2. `pass_rate` 0.353, and the item results (17).
-3. **Merge** is blocked.
+The baseline has a known failure (`num-heat-pump-cop`: too many searches) and production showed a broken `Sources`
+line (`prod-1c9f1358`). In Langfuse, **+ New version** without a label:
 
-### 4.3 A green pull request that fixes two failures
+```text
+You are a research assistant for short factual questions.
 
-The baseline has a known failure (`num-heat-pump-cop`, too many searches) and production showed a broken `Sources`
-line (`prod-1c9f1358`). One prompt change addresses both:
-```bash
-git switch main && git switch -c search-budget
-cp prompts/candidates/search_budget.txt prompts/research-assistant.txt
-git commit -am "Prompt: search at most 3 times; one plain Sources line" && git push -u origin search-budget
-gh pr create --fill
+Search the web before you state a number, and use the calculator for any arithmetic, even a simple one.
+Search at most 3 times. If the results still do not answer the question, answer with what you found and say what is missing.
+Answer in at most 3 bullet points, without links in the text. If the question asks for a longer list, put the list in one bullet, separated by semicolons.
+Always end with a last line that starts with "Sources:" followed by the URLs you used, even if there is only one.
+If the sources disagree, give the range and say so.
 ```
 
-![green PR](images/G04_pr_green.png)
+Run **prompt-release** with its version (v3 in your project). In the instructor's project this text is **v5**:
+two earlier drafts were red, and each red was right.
+
+| Version | Gate | Why |
+|---|---|---|
+| v3 | red 16/17 | `num-heat-pump-cop` FIXED, but `mixed-heat-pump-savings` did the sum without the calculator |
+| v4 | red 16/17 | `prod-1c9f1358` asks for *five* battery makers: five bullets, against "at most 3 bullets" |
+| v5 | **green 17/17** | the text above: "even a simple one", long lists in one bullet |
 
 ```text
 PASS  num-heat-pump-cop              baseline=FAIL  FIXED
-research-assistant v3: pass_rate 17/17 · newly failing 0 · missing 0
+research-assistant v5: pass_rate 17/17 · newly failing 0 · missing 0
 ```
 
-### 4.4 Merge, approve the release, check the service
+### 4.4 Approve, then check the service
 
-Merge the green PR. The workflow `prompt-release` waits for your approval (**Review deployments → production →
-Approve and deploy**), then moves the label:
+`promote` waits: **Review deployments → production → Approve and deploy**.
 
-![approve](images/G05_approve_release.png)
+![approve](images/G04_approve_release.png)
 
 ```text
-research-assistant: label production v1 -> v3
+research-assistant: label production v1 -> v5
 ```
-No redeploy: within 60 s the running service answers with v3 (the UI shows `research-assistant v3` under each
-answer; `curl -s $API/v1/info` too).
+No redeploy. The running service picks the new version within one cache period (60 s; measured here: 15 s). The UI
+shows `research-assistant v5` under each answer; `/v1/info` too.
 
-Then a person approves the new baseline, in a PR like any other change:
+Then a person approves the new baseline, in a pull request like any other change (it touches `evals/`, so the
+required check runs on it):
 ```bash
-git switch main && git pull && git switch -c baseline-v3
-uv run python evals/gate.py --approve && git commit -am "Approve baseline: prompt v3" && git push -u origin baseline-v3
+git switch -c baseline-v5
+uv run python evals/gate.py --approve       # production is now v5
+git commit -am "Approve baseline: prompt v5" && git push -u origin baseline-v5 && gh pr create --fill
 ```
+
+![baseline PR](images/G05_baseline_pr.png)
 
 ### 4.5 Roll back
 
-A problem in production? **Actions → prompt-release → Run workflow**, version `1` (or, in an emergency, Langfuse →
-Prompts → version 1 → set label `production`):
+A problem in production? **Langfuse → Prompts → research-assistant → version 1 → label `production`** (or
+`uv run python evals/prompt_release.py promote --version 1`):
 ```text
-research-assistant: label production v3 -> v1
+research-assistant: label production v5 -> v1
 ```
-Revert the prompt file in a PR afterwards, so git and the label agree again.
+The service answered with v1 after 45–60 s (the cache). Nothing to revert in git: git never held the prompt.
+Move the label back to v5 when you are done.
 
 ## Check
 
-- PR red (blocked) and PR green (merged); the label `production` is on v3, then v1 after the rollback.
-- `/v1/info` shows the version under the label.
+- `prompt-release` v2: `gate` red, `promote` skipped. v5: `gate` green, approved, label on v5.
+- `/v1/info` shows v5, then v1 after the rollback, then v5.
+- The baseline PR is green on `regression` and `approved-baseline.json` says `research-assistant v5`.
 
 ## Why
 
-- Langfuse **deploys a prompt by its label**; rollback = move the label back, no build and no redeploy. Fetching a
-  fixed version number would put every prompt change through a redeploy and lose that.
-- **Git holds the text, the label holds the release.** Langfuse's GitHub integration only syncs Langfuse → git; for
-  git → Langfuse its docs say to call the prompts API from CI, which is what `prompt_release.py` does.
-- Anyone with project access can still move the label in the UI and skip the gate. Close that gap with **protected
-  labels** (paid plans) or a separate production project; at least, alert on `cites_sources` after each release.
-- A production-grade gate: required check, per-case comparison, pinned dataset and evaluators, actions pinned by
-  commit, no secrets for forks, one run per PR, an approval before the label moves.
+- Langfuse **deploys a prompt by its label**: a release and a rollback are a label move, with no build and no
+  redeploy. Pinning a version number in code would put every prompt change through a deploy.
+- **One source for the prompt: Langfuse.** Versions are immutable, so the version the gate tested is byte for byte
+  the version that goes live. A copy in git or a fallback string in code would drift and hide which text answered.
+- **The gate is only as strong as who can move the label.** On the Hobby plan anyone with project access can set
+  `production` in the UI and skip the gate: the gate is a team rule. On paid plans, **protected labels** let only
+  admins (your CI key) move `production`. Large teams can also give production its own project and copy the
+  released version there.
+- One run per case is noisy: v3 failed a case that v1 and v5 passed. Before you trust a red or green, rerun the case
+  (`gate.py` with the version) or look at its traces; a case that flips often needs a clearer prompt or check.
+- A production-grade gate: required check for code, per-case comparison, pinned dataset and evaluators, actions
+  pinned by commit, no secrets for forks, validated inputs, one release at a time, an approval before the label moves.
 
 **Next:** [Go further](05_go_further.md)

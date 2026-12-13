@@ -9,8 +9,9 @@ change **before** it reaches them, with one Langfuse project and one GitHub repo
 2. **Online evaluators** score each run as it arrives: a code check on every run, an LLM judge on half of them.
 3. Each morning, **triage**: the runs scored false go to a review queue; a real failure becomes a **dataset case**.
 4. An **experiment** runs the dataset on a candidate prompt and compares every case with the approved baseline.
-5. The **release** goes through GitHub: a pull request changes the prompt text, the eval gate tests it, the merge
-   moves the `production` label to the new version. The service picks it up within a minute, no redeploy.
+5. The **release**: you write a prompt version in Langfuse, a GitHub workflow gates exactly that version, a reviewer
+   approves, the `production` label moves. The service picks it up within a minute, no redeploy. Code changes go
+   through a pull request with the same gate as a required check.
 
 ## What you do and what you learn
 
@@ -19,23 +20,22 @@ change **before** it reaches them, with one Langfuse project and one GitHub repo
 | [1](docs/01_traces_and_online_evaluators.md) | Run the service as production, send traffic, add two online evaluators | Environments, root observation, code evaluator vs LLM judge, rules and sampling | Score production on the root observation; judge only a sample |
 | [2](docs/02_triage_and_dataset.md) | Queue the runs scored false, read them, turn a failure into a case | Error analysis, annotation queue, dataset item with criteria and a link to its trace | A production failure becomes a test case before it is fixed |
 | [3](docs/03_experiment_and_baseline.md) | Run the dataset on prompt v1, approve it as baseline, test a candidate | Experiment, per-case comparison, run-to-run variance | A person approves the baseline; it pins dataset and evaluator versions |
-| [4](docs/04_release_gate.md) | Open two pull requests: one red, one green; merge, promote, roll back | Eval gate in CI, required check, prompt labels, release approval | Prompts change through a PR and a gate; rollback = move the label |
+| [4](docs/04_release_gate.md) | Release two Langfuse versions (one red, one green), approve, roll back; approve the new baseline in a PR | Eval gate in CI, required check, prompt labels, release approval | The prompt lives in Langfuse; a version goes live only after the gate; rollback = move the label |
 
 ## The files that matter today
 
 | File | Part | What it is |
 |---|---|---|
-| `prompts/research-assistant.txt` | 3–4 | The system prompt. Git holds the text; Langfuse holds its versions and the `production` label |
-| `src/research_assistant/agent/agent.py` | 1 | `load_prompt()`: the version under `PROMPT_LABEL`, read for every run (cache 60 s) |
+| `src/research_assistant/agent/agent.py` | 1 | `load_prompt()`: the version under `PROMPT_LABEL` (or `PROMPT_VERSION`), read for every run (cache 60 s). The prompt lives only in Langfuse: no file, no fallback |
 | `src/research_assistant/api/routers/runs.py` | 1 | One trace per run; root observation `agent-run` = question in, answer and tools out |
 | `evals/online/cites_sources.py` | 1 | The code evaluator you paste into Langfuse |
-| `prompts/judge_answers_question.txt` | 1 | The prompt of the LLM judge you create in Langfuse |
 | `evals/review_queue.py` | 2 | Morning triage: runs scored false + a random sample → annotation queue `daily-review` |
 | `evals/upload_dataset.py`, `evals/add_from_trace.py`, `evals/cases.jsonl` | 2 | The dataset: 16 designed cases, plus failures from production |
 | `src/research_assistant/evaluators.py` | 3 | The code checks of the gate (`case_passed` = every check that applies passed) |
 | `evals/gate.py`, `evals/approved-baseline.json` | 3–4 | The experiment and the per-case comparison with the reviewed baseline |
-| `evals/prompt_release.py` | 4 | `sync`: the Langfuse version of the prompt file; `promote`: move `production` |
-| `.github/workflows/eval-gate.yml`, `prompt-release.yml` | 4 | The gate on every PR; the label move after the merge |
+| `evals/prompt_release.py` | 4 | `promote --version N`: move `production`; `show`: where the labels are |
+| `.github/workflows/prompt-release.yml` | 4 | Run by hand with a Langfuse version: gate → approval → label move |
+| `.github/workflows/eval-gate.yml` | 4 | The gate on every code PR (required check `regression`) |
 
 Everything else (`src/`, `static/`, `tests/`, `Dockerfile`, `compose.yaml`) is the Session 04 service. What changed:
 the prompt comes from Langfuse instead of a file, each run is traced, the UI shows the prompt version and trace id of
@@ -53,7 +53,7 @@ each answer. **This folder is the answer key**: work in your own repository (thi
 | + | [Go further](docs/05_go_further.md) · [Troubleshooting](docs/troubleshooting.md) | optional |
 
 Outputs in the pages are real: the lab was run from scratch on a new Langfuse Cloud project (US region, Hobby plan)
-and on the repository `thiemcun169/agentops_bootcamp` (pull requests #3 and #4), 2026-12-13. The model answers
+and on the repository `thiemcun169/agentops_bootcamp` (prompt-release runs for v2 to v5, pull request #5), 2026-12-13. The model answers
 differently from run to run: your pass counts can differ by a case or two.
 
 ## Production checklist
@@ -68,9 +68,10 @@ differently from run to run: your pass counts can differ by a case or two.
 | The gate replays recorded tool results (a red build means the agent changed, not the web) | `gate.py` `replay_search`; item `metadata.search_results` |
 | Gate per case, not on an average; missing cases fail | `gate.py` `newly_failing`, `missing` |
 | The baseline is approved by a person and pins the dataset and evaluator versions | `approved-baseline.json` `dataset_version`, `evaluators`; `gate.py --approve` runs locally only |
-| Prompt text reviewed in a PR; the service runs the version under a label | `prompts/research-assistant.txt`; `agent.py` `get_prompt(label=…)` |
-| Release needs an approval; rollback moves the label, no redeploy | `prompt-release.yml` `environment: production`; `prompt_release.py promote --version N` |
-| CI: actions pinned by commit, no credentials kept, one run per PR, forks stopped | `eval-gate.yml` |
+| The prompt lives only in Langfuse; the service runs the version under a label | `agent.py` `get_prompt(label=…)`; no prompt file, no fallback |
+| A version goes live only after the gate and an approval; rollback moves the label, no redeploy | `prompt-release.yml` `needs: gate`, `environment: production`; Langfuse UI or `prompt_release.py promote --version N` |
+| Only the release can move `production` | protected labels (paid plans); on Hobby it is a team rule |
+| CI: actions pinned by commit, no credentials kept, one run per PR, forks stopped, inputs validated | `eval-gate.yml`, `prompt-release.yml` |
 | The app never runs an unknown prompt | `main.py` loads the prompt at start-up and stops if the label does not exist |
 
 ## Tests
