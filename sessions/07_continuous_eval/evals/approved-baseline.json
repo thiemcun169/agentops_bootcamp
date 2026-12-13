@@ -1,9 +1,9 @@
 {
   "dataset": "research-assistant-cases",
-  "dataset_version": "2026-12-13T15:47:46Z",
+  "dataset_version": "2026-12-13T16:30:20Z",
   "evaluators": "2e848a3d0c24",
-  "prompt": "research-assistant v1",
-  "source_run": "https://us.cloud.langfuse.com/project/cmxlzn5qp01dlad0eya645p5k/experiments/results?baseline=c8e8230539bc1700",
+  "prompt": "research-assistant v5",
+  "source_run": "https://us.cloud.langfuse.com/project/cmxlzn5qp01dlad0eya645p5k/experiments/results?baseline=a613dc1b2a43a8ca",
   "cases": {
     "prod-1c9f1358": true,
     "def-lfp": true,
@@ -21,6 +21,6 @@
     "num-lfp-cycle-life": true,
     "num-solar-panel-efficiency": true,
     "num-ev-battery-degradation": true,
-    "num-heat-pump-cop": false
+    "num-heat-pump-cop": true
   }
 }
