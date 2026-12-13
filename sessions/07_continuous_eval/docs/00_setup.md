@@ -27,7 +27,10 @@ request. The PR is opened at the end of Part 3, once the baseline exists: its fi
 git add -A && git commit -m "Session 07: Langfuse tracing, evals, eval gate and prompt release"
 git push -u origin continuous-eval
 ```
-If Actions is off for the repository: **Settings → Actions → General → Allow all actions**.
+`$LAB/.github` brings the two workflows of the session: `.github/workflows/eval-gate.yml` (runs on each PR) and
+`.github/workflows/prompt-release.yml` (you run it by hand in Part 4). Check that they are in your branch:
+`git ls-files .github/workflows`. If Actions is off for the repository: **Settings → Actions → General → Allow all
+actions**.
 
 ## 2. A Langfuse project and its keys
 

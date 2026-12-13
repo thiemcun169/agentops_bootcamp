@@ -42,6 +42,7 @@ eval-gate → Run workflow** on `main` does the same.)
 
 ### 4.2 Release v2: red, nothing moves
 
+(Not in the list? `prompt-release.yml` is not on `main` yet: merge the PR of [Part 3.1](03_experiment_and_baseline.md).)
 **Actions → prompt-release → Run workflow** (top right of the runs list): branch `main`, **version** `2`, **Run
 workflow**.
 

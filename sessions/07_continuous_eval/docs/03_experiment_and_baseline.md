@@ -49,9 +49,12 @@ git commit -m "Approve the v1 baseline: 16/17, num-heat-pump-cop known failure" 
 gh pr create --fill          # or the "Compare & pull request" link GitHub shows after the push
 ```
 The PR touches `src/` and `evals/`, so `eval-gate` runs on it (job `regression`, ≈ 3 min): your branch's code, the
-prompt under `production`, your baseline. Green → **Merge**, then `git switch main && git pull`. The workflow files
-are now on `main`: GitHub offers **Run workflow** only for workflows on the default branch (Part 4). Red → read the
+prompt under `production`, your baseline. Green → **Merge**, then `git switch main && git pull`. Red → read the
 failing case in the experiment link of the job log before you merge anything.
+
+The merge is what brings `prompt-release.yml` to `main`. GitHub offers **Run workflow** only for workflows on the
+default branch: before the merge, `prompt-release` is not in the Actions tab; after it, **Actions** lists
+`prompt-release` and its **Run workflow** button (used in Part 4).
 
 ### 3.2 Candidate: shorter answers
 
