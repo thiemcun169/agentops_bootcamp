@@ -12,7 +12,7 @@ why a person, not the CI job, approves it.
 | `evals/gate.py` | `make_task` | the agent of the app, with `web_search` replaced by the results recorded in the item |
 | same file | `experiment` | `run_experiment` + checks, then each case compared with the baseline: `REGRESSION`, `FIXED`, `missing` |
 | `src/research_assistant/evaluators.py` | `case_passed`, `EVALUATORS_VERSION` | one verdict per case; the hash of the checks |
-| `evals/prompt_release.py` | `sync` | the Langfuse version holding the text of `prompts/research-assistant.txt` (created if new, no label) |
+| `src/research_assistant/agent/agent.py` | `load_prompt` | `PROMPT_VERSION` set → that version; otherwise the label `production` |
 
 ## Do it
 
@@ -43,15 +43,21 @@ recursion limit; it is now a **known failure**. `approved-baseline.json` pins wh
 
 ### 3.2 Candidate: shorter answers
 
-Product asks for shorter answers on mobile. Put the candidate text in the prompt file, get its Langfuse version, test
-it (the service still runs v1: the new version has no label):
+Product asks for shorter answers on mobile. Write the candidate **in Langfuse**: **Prompts → research-assistant →
++ New version**, paste the text, **no label**, commit message `v2: one or two sentences for mobile`, **Save**.
+
+```text
+You are a research assistant for short factual questions.
+
+Answer in one or two sentences, without lists: the mobile app has little space.
+Use the calculator for any arithmetic.
+```
+
+The service still runs v1 (the new version has no label). Test v2 against the baseline:
 ```bash
-cp prompts/candidates/short_answers.txt prompts/research-assistant.txt
-uv run python evals/prompt_release.py sync
 PROMPT_VERSION=2 uv run python evals/gate.py
 ```
 ```text
-2
 FAIL  mixed-ev-range-winter          baseline=PASS  REGRESSION
 …
 FAIL  num-heat-pump-cop              baseline=FAIL
@@ -60,7 +66,7 @@ FAIL  prod-1c9f1358                  baseline=PASS  REGRESSION
 research-assistant v2: pass_rate 6/17 · newly failing 10 · missing 0
 GATE FAILED: cases that passed in the approved baseline now fail: mixed-ev-range-winter, mixed-heat-pump-savings, num-ev-battery-degradation, …
 ```
-Put v1 back: `git checkout prompts/research-assistant.txt`.
+Nothing to undo: v2 sits in Langfuse without a label, and no service reads it.
 
 **Experiments** → select the two runs → **Compare**:
 
