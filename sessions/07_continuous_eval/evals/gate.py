@@ -1,9 +1,9 @@
 """Eval gate: run the regression dataset on one prompt version and compare every case with the approved baseline.
-A case that passed in the baseline and fails now blocks the merge (RegressionError).
+A case that passed in the baseline and fails now blocks the merge or the release (RegressionError).
 
-    uv run python evals/gate.py                       # the version under the `production` label
-    PROMPT_VERSION=3 uv run python evals/gate.py      # a candidate version (CI: the version of the PR's prompt file)
-    uv run python evals/gate.py --approve             # after reviewing a run: save it as the new baseline
+    uv run python evals/gate.py                       # the version under the `production` label (code PRs)
+    PROMPT_VERSION=4 uv run python evals/gate.py      # a candidate version written in Langfuse (prompt release)
+    PROMPT_VERSION=4 uv run python evals/gate.py --approve   # after reviewing a run: save it as the new baseline
 
 The baseline pins what the comparison depends on: the dataset version, the evaluators, the run it came from.
 In CI the same file runs inside langfuse/experiment-action, which calls `experiment(context)`.

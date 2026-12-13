@@ -13,7 +13,6 @@ when to use a code evaluator or an LLM judge.
 | `src/research_assistant/api/routers/runs.py` | lines 43–66 | one root observation `agent-run` per run: input `{"question"}`, output `{"answer", "tools"}` |
 | `src/research_assistant/agent/agent.py` | `load_prompt` | `get_prompt(name, label="production")`, read for every run (cache 60 s) |
 | `evals/online/cites_sources.py` | all | a code evaluator: standard library only, no network, at most 2 s |
-| `prompts/judge_answers_question.txt` | all | one criterion, a boolean verdict, "if you are unsure, pass" |
 
 ## Do it
 
@@ -28,11 +27,12 @@ uv run python examples/send_traffic.py          # 10 questions of examples/traff
 ```text
 agent ready in 748 ms: model=openai:gpt-6-luna prompt=research-assistant v1 (label production) checkpointer=postgres langfuse_env=production
 
-trace 4d11b0b9 research-assistant v1 |  10.6 s tools=3 | How long does a heat pump last before it needs replacing?
-trace 0e9193d2 research-assistant v1 |   7.6 s tools=2 | What share of new cars sold in Norway are electric?
-trace 3e21c53e research-assistant v1 |  38.1 s tools=24 | Compare the yearly running cost of a heat pump, a gas boil
-trace 1c9f1358 research-assistant v1 |  13.1 s tools=4 | List the five largest EV battery makers and their market s
+trace 74385694 research-assistant v1 |  10.7 s tools=3 | How long does a heat pump last before it needs replacing?
+trace b3abdf6b research-assistant v1 |   8.0 s tools=2 | What share of new cars sold in Norway are electric?
+trace 5d306763 research-assistant v1 |  21.5 s tools=12 | Compare the yearly running cost of a heat pump, a gas boil
+trace 4e57b6c8 research-assistant v1 |  11.4 s tools=3 | List the five largest EV battery makers and their market s
 …
+trace bfd04aa4 research-assistant v1 |  22.3 s tools=6 | What will a lithium-ion battery pack cost per kWh in 2030?
 ```
 
 Langfuse → **Tracing**, filter **Environment = production**, open one trace:
@@ -52,9 +52,25 @@ Langfuse → **Tracing**, filter **Environment = production**, open one trace:
 
 ### 1.3 LLM judge `answers_question` (half of the runs)
 
-**Evaluators → + Set up evaluator → LLM-as-a-Judge → Create custom evaluator**: name `answers_question`, paste
-`prompts/judge_answers_question.txt`, output **Boolean**, model `gpt-6-luna` (your LLM connection). In **Map variables
-to data**: `question` → Input, JSON path `$.question`; `answer` → Output, JSON path `$.answer`.
+**Evaluators → + Set up evaluator → LLM-as-a-Judge → Create custom evaluator**: name `answers_question`, output
+**Boolean**, model `gpt-6-luna` (your LLM connection), and this prompt (one criterion, a boolean verdict, "if you are
+unsure, pass"; the judge's prompt lives in the evaluator, Langfuse versions it):
+
+```text
+You review one answer of a research assistant for short factual questions.
+
+Question: {{question}}
+Answer: {{answer}}
+
+Criterion: the answer gives what the question asks for (the number, the comparison, the list),
+or says clearly which part it could not find. An answer that talks around the question,
+or gives a different quantity than the one asked, fails.
+If you are unsure, pass.
+
+Explain your verdict in one sentence, then give the score.
+```
+
+In **Map variables to data**: `question` → Input, JSON path `$.question`; `answer` → Output, JSON path `$.answer`.
 
 ![judge mapping](images/E02_judge_mapping.png)
 
@@ -76,8 +92,9 @@ Send the traffic again: `uv run python examples/send_traffic.py`.
 After a minute the scores are on the observations (source `EVAL`):
 
 ```text
-cites_sources     20 scores · 1 false   trace 1c9f1358  "no Sources: line with a URL"
-answers_question  10 scores · 0 false   (50 % of the runs)
+after 30 production runs (the traffic sent three times):
+cites_sources     30 scores · 1 false   trace 1c9f1358  "no Sources: line with a URL"
+answers_question  14 scores · 0 false   (the 50 % sample)
 ```
 
 ![scores on the trace](images/E04_scores_on_trace.png)

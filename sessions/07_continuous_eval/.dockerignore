@@ -13,6 +13,5 @@ __pycache__/
 tests/
 docs/
 evals/
-prompts/
 examples/
 .github/

@@ -1,16 +1,16 @@
-# Prompt release: after the merge, move the `production` label to the prompt version of main. The service reads
-# the version under `production` (cached 60 s): no redeploy. Run it by hand with a version to roll back.
+# Prompt release: the prompt lives in Langfuse, not in git. Write a new version in the Langfuse UI (no label), then
+# run this workflow with its number: `gate` runs the regression dataset on exactly that version, a required reviewer
+# approves the `production` environment, and `promote` moves the `production` label to it. Versions are immutable,
+# so the version that passed is the version that goes live. The service reads the label (cached 60 s): no redeploy.
+# Roll back: move the label back in the Langfuse UI (or run promote with the old version).
 # https://langfuse.com/docs/prompt-management/features/prompt-version-control
 name: prompt-release
 on:
-  push:
-    branches: [main]
-    paths: ["prompts/research-assistant.txt"]
   workflow_dispatch:
     inputs:
       version:
-        description: "Roll back: the prompt version to put under production (empty: the version of main)"
-        required: false
+        description: "Langfuse version of research-assistant to test and release (a number, e.g. 4)"
+        required: true
 
 concurrency:  # one release at a time, never cancelled half-way
   group: prompt-release
@@ -20,17 +20,61 @@ permissions:
   contents: read
 
 jobs:
+  gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      version: ${{ steps.input.outputs.version }}
+    env:
+      OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+      TAVILY_API_KEY: ${{ secrets.TAVILY_API_KEY }}
+      LANGFUSE_PUBLIC_KEY: ${{ secrets.LANGFUSE_PUBLIC_KEY }}
+      LANGFUSE_SECRET_KEY: ${{ secrets.LANGFUSE_SECRET_KEY }}
+      LANGFUSE_BASE_URL: ${{ vars.LANGFUSE_BASE_URL }}
+      INPUT_VERSION: ${{ inputs.version }}  # read from env, never pasted into a script: no injection
+    steps:
+      - name: Check the input
+        id: input
+        run: |
+          [[ "$INPUT_VERSION" =~ ^[0-9]+$ ]] || { echo "::error::version must be a number, got '$INPUT_VERSION'"; exit 1; }
+          echo "version=$INPUT_VERSION" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
+        with:
+          version: "0.13.6"
+      - name: Install the locked environment
+        run: |
+          uv sync --locked
+          echo "$PWD/.venv/bin" >> "$GITHUB_PATH"
+      - name: Dataset version of the approved baseline
+        id: baseline
+        run: echo "dataset_version=$(jq -r .dataset_version evals/approved-baseline.json)" >> "$GITHUB_OUTPUT"
+      - uses: langfuse/experiment-action@0a6ce59e6ebb0c21ec4d35c372b819ce8f65eaea  # v1.0.13
+        env:
+          PROMPT_VERSION: ${{ steps.input.outputs.version }}
+        with:
+          langfuse_public_key: ${{ secrets.LANGFUSE_PUBLIC_KEY }}
+          langfuse_secret_key: ${{ secrets.LANGFUSE_SECRET_KEY }}
+          langfuse_base_url: ${{ vars.LANGFUSE_BASE_URL }}
+          experiment_path: evals/gate.py
+          dataset_name: research-assistant-cases
+          dataset_version: ${{ steps.baseline.outputs.dataset_version }}
+          should_skip_sdk_installation: "true"
+
   promote:
+    needs: gate  # runs only if the gate passed
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    environment: production  # Settings → Environments: required reviewers approve the release before it runs
+    environment: production  # Settings → Environments: a required reviewer approves before this job starts
     env:
       OPENAI_API_KEY: unused-here  # Settings requires the variable; this job calls no model
       TAVILY_API_KEY: unused-here
       LANGFUSE_PUBLIC_KEY: ${{ secrets.LANGFUSE_PUBLIC_KEY }}
       LANGFUSE_SECRET_KEY: ${{ secrets.LANGFUSE_SECRET_KEY }}
       LANGFUSE_BASE_URL: ${{ vars.LANGFUSE_BASE_URL }}
-      VERSION: ${{ inputs.version }}
+      VERSION: ${{ needs.gate.outputs.version }}  # the version the gate tested
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
@@ -40,4 +84,4 @@ jobs:
           version: "0.13.6"
       - run: uv sync --locked
       - name: Move the production label
-        run: uv run python evals/prompt_release.py promote ${VERSION:+--version "$VERSION"}
+        run: uv run python evals/prompt_release.py promote --version "$VERSION"

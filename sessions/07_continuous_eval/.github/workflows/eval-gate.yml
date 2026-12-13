@@ -1,11 +1,12 @@
-# Eval gate: on every pull request that can change the agent's answers (code, prompt text, evals, dependencies),
-# run the regression dataset on the prompt of the branch and compare each case with evals/approved-baseline.json.
+# Eval gate for code: on every pull request that can change the agent's answers (code, evals, dependencies), run the
+# regression dataset with the prompt now under `production` and compare each case with evals/approved-baseline.json.
 # Make the job `regression` a required status check of main: a case that passed and now fails blocks the merge.
+# Prompt changes do not come through git: they are gated by prompt-release.yml.
 # https://langfuse.com/docs/evaluation/experiments/experiments-ci-cd
 name: eval-gate
 on:
   pull_request:
-    paths: ["src/**", "prompts/research-assistant.txt", "evals/**", "pyproject.toml", "uv.lock"]
+    paths: ["src/**", "evals/**", "pyproject.toml", "uv.lock"]
 
 concurrency:  # a new push to the same PR cancels the run in progress: each run costs model tokens
   group: eval-gate-${{ github.event.pull_request.number }}
@@ -40,15 +41,10 @@ jobs:
         run: |
           uv sync --locked
           echo "$PWD/.venv/bin" >> "$GITHUB_PATH"  # the action runs the project's python
-      - name: Prompt version of this branch  # created in Langfuse without a label: not live until the merge
-        id: prompt
-        run: echo "version=$(python evals/prompt_release.py sync)" >> "$GITHUB_OUTPUT"
       - name: Dataset version of the approved baseline
         id: baseline
         run: echo "dataset_version=$(jq -r .dataset_version evals/approved-baseline.json)" >> "$GITHUB_OUTPUT"
       - uses: langfuse/experiment-action@0a6ce59e6ebb0c21ec4d35c372b819ce8f65eaea  # v1.0.13
-        env:
-          PROMPT_VERSION: ${{ steps.prompt.outputs.version }}
         with:
           langfuse_public_key: ${{ secrets.LANGFUSE_PUBLIC_KEY }}
           langfuse_secret_key: ${{ secrets.LANGFUSE_SECRET_KEY }}

@@ -51,25 +51,38 @@ PROMPT_LABEL=production
 
 ## 3. Prompt v1 with the label `production`
 
-The service runs the prompt version that carries the label `production`. Create version 1 from the file in git:
+The prompt lives **only in Langfuse**: no copy in git, no file in the image. The service asks Langfuse for the version
+that carries the label `production` (cached 60 s), so a new version goes live by moving the label, without a
+redeploy. Create version 1:
 
-**Prompts → + New prompt**: name `research-assistant`, type **Text**, paste `prompts/research-assistant.txt`, tick
-the label **production**, **Create prompt**.
+**Prompts → + New prompt**: name `research-assistant`, type **Text**, paste the text below, tick the label
+**production**, commit message `v1: bullets and a Sources line`, **Create prompt**.
+
+```text
+You are a research assistant for short factual questions.
+
+Search the web before you state a number, and use the calculator for any arithmetic.
+Answer in at most 3 bullet points. End with one line "Sources:" followed by the URLs you used.
+If the sources disagree, give the range and say so.
+```
 
 ![prompt v1](images/S02_prompt_v1.png)
 
 1. Version 1 carries `production` (and `latest`, which Langfuse moves to every new version).
 
-<details>
-<summary>Or with the script used in Part 4</summary>
+Check that the code sees it:
 
 ```bash
-uv run python evals/prompt_release.py promote
+uv run python evals/prompt_release.py show
 ```
 ```text
-research-assistant: label production none -> v1
+research-assistant: production v1, latest v1
 ```
-</details>
+
+> [!IMPORTANT]
+> The service has **no fallback prompt**: if Langfuse has no `production` version, it refuses to start. That is on
+> purpose. A hidden copy in the code would drift from Langfuse, and you would not know which text answered.
+> Once fetched, the SDK keeps serving the cached version if Langfuse is briefly down.
 
 ## 4. An LLM connection for the judge
 
