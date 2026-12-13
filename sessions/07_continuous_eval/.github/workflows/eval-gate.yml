@@ -7,7 +7,7 @@ name: eval-gate
 on:
   pull_request:
     paths: ["src/**", "evals/**", "pyproject.toml", "uv.lock"]
-  workflow_dispatch:  # run it once by hand so GitHub knows the check `regression` (needed for the branch rule)
+  workflow_dispatch:  # rerun the gate on main by hand (e.g. after a change in the dataset or the judge)
 
 concurrency:  # a new push to the same PR cancels the run in progress: each run costs model tokens
   group: eval-gate-${{ github.event.pull_request.number || github.ref }}

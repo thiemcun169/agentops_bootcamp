@@ -10,7 +10,7 @@ GitHub Secrets, never in the code, and pull requests from forks get no secrets.
 ## 1. Bring the Session 07 code into your repository
 
 ```bash
-cd <your-repo> && git switch main && git pull
+cd <your-repo> && git switch main && git pull && git switch -c continuous-eval
 LAB=<path-to>/agentops_bootcamp/sessions/07_continuous_eval      # this folder, the answer key
 cp -r $LAB/src $LAB/static $LAB/tests $LAB/evals $LAB/examples $LAB/.github \
       $LAB/pyproject.toml $LAB/uv.lock $LAB/compose.yaml $LAB/Dockerfile $LAB/.dockerignore $LAB/.env.example .
@@ -21,13 +21,13 @@ uv run pytest -q
 ```text
 34 passed in 3.00s
 ```
-The tests run offline: no key, nothing sent to Langfuse. Commit and push now: GitHub runs a workflow only once its
-file is on the default branch (`main`), and Part 4 starts the release from the Actions tab.
+The tests run offline: no key, nothing sent to Langfuse. Commit on the branch; nothing goes to `main` without a pull
+request. The PR is opened at the end of Part 3, once the baseline exists: its first CI run needs it.
 ```bash
-git add -A && git commit -m "Session 07: Langfuse tracing, evals, eval gate and prompt release" && git push
+git add -A && git commit -m "Session 07: Langfuse tracing, evals, eval gate and prompt release"
+git push -u origin continuous-eval
 ```
-**Actions** tab: `eval-gate` and `prompt-release` are listed. If Actions is off for the repository, **Settings →
-Actions → General → Allow all actions**.
+If Actions is off for the repository: **Settings → Actions → General → Allow all actions**.
 
 ## 2. A Langfuse project and its keys
 

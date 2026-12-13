@@ -28,16 +28,14 @@ Two kinds of change, two paths, one gate:
 
 ### 4.1 Protect `main` and the release
 
-Before you start: the two workflow files and `evals/approved-baseline.json` are on `main` ([setup](00_setup.md)
-step 1, Part 3.1), and the secrets of [setup step 5](00_setup.md) are set.
+Before you start: the PR of Part 3.1 is merged, so the two workflows and your baseline are on `main`. Its run of
+`eval-gate` made the check `regression` known to GitHub, so step 1 can require it. (No PR run yet? **Actions →
+eval-gate → Run workflow** on `main` does the same.)
 
-1. **Actions → eval-gate → Run workflow**, branch `main`. ≈ 3 min, green: the gate runs your baseline's dataset with
-   the prompt under `production` (v1). Red here = fix it first ([troubleshooting](troubleshooting.md)). This first
-   run also makes the check `regression` known to GitHub, so step 2 can require it.
-2. **Settings → Branches → Add classic branch protection rule**: Branch name pattern `main`; tick **Require a pull
+1. **Settings → Branches → Add classic branch protection rule**: Branch name pattern `main`; tick **Require a pull
    request before merging** and **Require status checks to pass before merging**, search and add `regression`;
    **Create**. Free on public repositories; private ones need GitHub Pro.
-3. **Settings → Environments → New environment**: name `production`, **Configure environment**; tick **Required
+2. **Settings → Environments → New environment**: name `production`, **Configure environment**; tick **Required
    reviewers** and add yourself; **Deployment branches and tags** → **Protected branches only**; **Save protection
    rules**. Without this environment `promote` runs at once, with no approval. Required reviewers need a public
    repository on GitHub Free, Pro and Team ([docs](https://docs.github.com/en/actions/reference/workflows-and-actions/deployments-and-environments)).
@@ -108,14 +106,13 @@ records which version answered, so you can always tell). The UI shows `research-
 Then a person approves the new baseline, in a pull request like any other change (it touches `evals/`, so the
 required check runs on it):
 ```bash
-git switch -c baseline-v5
+git switch main && git pull && git switch -c baseline-v5
 uv run python evals/gate.py --approve       # production is now v5
 git commit -am "Approve baseline: prompt v5" && git push -u origin baseline-v5
 gh pr create --fill          # or open the "Compare & pull request" link GitHub shows after the push
 ```
-Wait for `regression` to turn green, then **Merge**. (From now on every change to `main` goes through a PR. As the repository
-owner GitHub lets you bypass the rule; tick **Do not allow bypassing the above settings** if you want it to bind you
-too.)
+Wait for `regression` to turn green, then **Merge**. Same flow as the session PR of Part 3, now enforced by the rule. As the repository owner
+GitHub still lets you bypass it; tick **Do not allow bypassing the above settings** if it must bind you too.
 
 ![baseline PR](images/G05_baseline_pr.png)
 

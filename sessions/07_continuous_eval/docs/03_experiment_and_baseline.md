@@ -42,11 +42,16 @@ recursion limit; it is now a **known failure**. `approved-baseline.json` pins wh
   "cases": { "prod-1c9f1358": true, "num-heat-pump-cop": false, … } }
 ```
 
-The baseline is reviewed like code: commit it to `main`, where the CI jobs of Part 4 read it.
+The baseline is reviewed like code. Commit it on the branch and open the pull request of the session:
 ```bash
 git add evals/approved-baseline.json
 git commit -m "Approve the v1 baseline: 16/17, num-heat-pump-cop known failure" && git push
+gh pr create --fill          # or the "Compare & pull request" link GitHub shows after the push
 ```
+The PR touches `src/` and `evals/`, so `eval-gate` runs on it (job `regression`, ≈ 3 min): your branch's code, the
+prompt under `production`, your baseline. Green → **Merge**, then `git switch main && git pull`. The workflow files
+are now on `main`: GitHub offers **Run workflow** only for workflows on the default branch (Part 4). Red → read the
+failing case in the experiment link of the job log before you merge anything.
 
 ### 3.2 Candidate: shorter answers
 
@@ -84,7 +89,7 @@ Nothing to undo: v2 sits in Langfuse without a label, and no service reads it.
 
 ## Check
 
-- `evals/approved-baseline.json` is on `main` with 17 cases (16 true, 1 false in the instructor's run). (The file in this folder is the later v5 baseline from Part 4: 17 true.)
+- The PR is merged with `regression` green; `evals/approved-baseline.json` is on `main` with 17 cases (16 true, 1 false in the instructor's run). (The file in this folder is the later v5 baseline from Part 4: 17 true.)
 - Two experiment runs on `research-assistant-cases`: v1 16/17, v2 6/17.
 
 ## Why
