@@ -8,6 +8,7 @@ evaluators passed: those show whether the judge misses failures. Reviewers label
 https://langfuse.com/docs/evaluation/evaluation-methods/annotation-queues
 """
 import argparse
+import json
 import random
 from datetime import datetime, timedelta, timezone
 
@@ -29,24 +30,24 @@ init_langfuse(get_settings())
 api = get_client().api
 queue = next((q for q in api.annotation_queues.list_queues().data if q.name == QUEUE), None)
 if queue is None:
-    raise SystemExit(f"Create the annotation queue {QUEUE!r} in Langfuse first (Part 3, step 1).")
+    raise SystemExit(f"Create the annotation queue {QUEUE!r} in Langfuse first (Part 2, step 2).")
 
 runs = {o.id: o for page in get_client().iter_observation_pages(
-    name="agent-run", environment="production", from_start_time=since, fields="core,basic") for o in page.data}
+    name="agent-run", environment="production", from_start_time=since, fields="core,basic,io") for o in page.data}
 flagged = {o_id: "ERROR" for o_id, o in runs.items() if o.level == "ERROR"}
 for name in EVALUATORS:
-    for s in api.scores.get_many(name=name, environment="production", value="0", from_timestamp=since,
-                                 limit=100).data:
-        if s.observation_id in runs:
-            flagged.setdefault(s.observation_id, f"{name} = false")
+    for s in api.scores.get_many(name=name, environment="production", data_type="BOOLEAN", value="false",
+                                 from_timestamp=since, fields="core,subject", limit=100).data:
+        if s.subject and s.subject.id in runs:  # the score's subject is the agent-run observation
+            flagged.setdefault(s.subject.id, f"{name} = false")
 passed = sorted(set(runs) - set(flagged))
 sampled = {o_id: "random sample" for o_id in random.sample(passed, min(args.sample, len(passed)))}
 
 already = {i.object_id for i in api.annotation_queues.list_queue_items(queue.id, limit=100).data}
 for o_id, why in {**flagged, **sampled}.items():
-    if o_id in already:
-        continue
-    api.annotation_queues.create_queue_item(queue.id, object_id=o_id, object_type="OBSERVATION")
-    print(f"+ {why:24} trace {runs[o_id].trace_id[:8]} | {str(runs[o_id].input)[:60]}")
+    if o_id not in already:
+        api.annotation_queues.create_queue_item(queue.id, object_id=o_id, object_type="OBSERVATION")
+    question = json.loads(runs[o_id].input or "{}").get("question", "")
+    print(f"{'=' if o_id in already else '+'} {why:22} trace {runs[o_id].trace_id[:8]} | {str(question)[:58]}")
 print(f"{len(runs)} production runs since {since:%Y-%m-%d %H:%M} UTC · {len(flagged)} flagged · "
       f"{len(sampled)} sampled · queue {QUEUE}")

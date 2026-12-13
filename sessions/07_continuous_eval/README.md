@@ -1,100 +1,100 @@
-# Session 04 — Deploying the Agent to Google Cloud
+# Session 07 — Continuous Evaluation with Langfuse
 
-## Goal
+The agent API of Session 04 now answers real users. Today you measure its quality **all the time** and stop a bad
+change **before** it reaches them, with one Langfuse project and one GitHub repository:
 
-The Session 03 image runs on **Google Cloud** behind a public HTTPS URL, at no cost:
+![The session as one loop](docs/images/lesson_map.png)
 
-![architecture](docs/images/b4_lab_architecture.png)
+1. Every run is a **trace** in the environment `production`.
+2. **Online evaluators** score each run as it arrives: a code check on every run, an LLM judge on half of them.
+3. Each morning, **triage**: the runs scored false go to a review queue; a real failure becomes a **dataset case**.
+4. An **experiment** runs the dataset on a candidate prompt and compares every case with the approved baseline.
+5. The **release** goes through GitHub: a pull request changes the prompt text, the eval gate tests it, the merge
+   moves the `production` label to the new version. The service picks it up within a minute, no redeploy.
 
-- **Cloud Run** runs the agent API (stateless, scales to 0).
-- A free-tier **Compute Engine VM** (e2-micro) runs PostgreSQL with **no public IP**; Cloud Run reaches it through the
-  VPC network (Direct VPC egress), over TLS. The firewall allows only Postgres from the subnet and SSH through IAP.
-- **Artifact Registry** stores the image, **Secret Manager** the keys, and the service runs as its own **service
-  account**.
-- Because the URL is public and the model key is yours, the app gets **accounts** (sign-up with an invite code, sign-in)
-  and **daily run quotas**.
+## What you do and what you learn
 
-Every step can be done in the **Console** (screenshots), with **gcloud** (collapsed blocks), or by a **coding agent**
-using Google's official skills ([docs/ai_assistant.md](docs/ai_assistant.md)).
+| # | You do | You learn | Rule to keep for production |
+|---|---|---|---|
+| [1](docs/01_traces_and_online_evaluators.md) | Run the service as production, send traffic, add two online evaluators | Environments, root observation, code evaluator vs LLM judge, rules and sampling | Score production on the root observation; judge only a sample |
+| [2](docs/02_triage_and_dataset.md) | Queue the runs scored false, read them, turn a failure into a case | Error analysis, annotation queue, dataset item with criteria and a link to its trace | A production failure becomes a test case before it is fixed |
+| [3](docs/03_experiment_and_baseline.md) | Run the dataset on prompt v1, approve it as baseline, test a candidate | Experiment, per-case comparison, run-to-run variance | A person approves the baseline; it pins dataset and evaluator versions |
+| [4](docs/04_release_gate.md) | Open two pull requests: one red, one green; merge, promote, roll back | Eval gate in CI, required check, prompt labels, release approval | Prompts change through a PR and a gate; rollback = move the label |
 
-## Lab (≈ 60 min)
+## The files that matter today
 
-| ⏱ | Part | Guide |
+| File | Part | What it is |
 |---|---|---|
-| 0–10 | **1–2** · Account, card, budget, free tier, APIs, gcloud | [01 · Account and project](docs/01_account_and_project.md) |
-| 10–22 | **3** · PostgreSQL on an e2-micro VM, no public IP | [02 · Postgres VM](docs/02_postgres_vm.md) |
-| 22–47 | **4–6** · Image, secrets, service account, deploy, sign up | [03 · Deploy to Cloud Run](docs/03_deploy_cloud_run.md) |
-| 47–60 | **7–8** · Bad revision, logs, rollback, limits, cost, cleanup | [04 · Operate and clean up](docs/04_operate_and_cleanup.md) |
-| optional | Internal app (IAP), custom domain, production sizing, security checks | [05 · Going further](docs/05_production.md) |
+| `prompts/research-assistant.txt` | 3–4 | The system prompt. Git holds the text; Langfuse holds its versions and the `production` label |
+| `src/research_assistant/agent/agent.py` | 1 | `load_prompt()`: the version under `PROMPT_LABEL`, read for every run (cache 60 s) |
+| `src/research_assistant/api/routers/runs.py` | 1 | One trace per run; root observation `agent-run` = question in, answer and tools out |
+| `evals/online/cites_sources.py` | 1 | The code evaluator you paste into Langfuse |
+| `prompts/judge_answers_question.txt` | 1 | The prompt of the LLM judge you create in Langfuse |
+| `evals/review_queue.py` | 2 | Morning triage: runs scored false + a random sample → annotation queue `daily-review` |
+| `evals/upload_dataset.py`, `evals/add_from_trace.py`, `evals/cases.jsonl` | 2 | The dataset: 16 designed cases, plus failures from production |
+| `src/research_assistant/evaluators.py` | 3 | The code checks of the gate (`case_passed` = every check that applies passed) |
+| `evals/gate.py`, `evals/approved-baseline.json` | 3–4 | The experiment and the per-case comparison with the reviewed baseline |
+| `evals/prompt_release.py` | 4 | `sync`: the Langfuse version of the prompt file; `promote`: move `production` |
+| `.github/workflows/eval-gate.yml`, `prompt-release.yml` | 4 | The gate on every PR; the label move after the merge |
 
-> [!TIP]
-> Every guide reads the same way: a Console screenshot with **red numbered boxes**, a numbered list underneath with
-> the same numbers, then the **gcloud equivalent** in a collapsed block.
+Everything else (`src/`, `static/`, `tests/`, `Dockerfile`, `compose.yaml`) is the Session 04 service. What changed:
+the prompt comes from Langfuse instead of a file, each run is traced, the UI shows the prompt version and trace id of
+each answer. **This folder is the answer key**: work in your own repository (this folder is its root).
 
-Names used everywhere: region `us-central1` (zone `us-central1-a`), VM `agent-pg-vm`, repository `agentops`, service
-`agent-api`, service account `agent-api-runtime`, secrets `openai-api-key`, `tavily-api-key`, `db-password`,
-`jwt-secret`, `invite-code`.
+## Follow the lab
 
-## Changes from Session 03
+| Step | Page | Time |
+|---|---|---|
+| 0 | [Setup: Langfuse project, keys, prompt v1, LLM connection](docs/00_setup.md) | before class |
+| 1 | [Production traces and online evaluators](docs/01_traces_and_online_evaluators.md) | 0–15 |
+| 2 | [Triage: review queue and dataset](docs/02_triage_and_dataset.md) | 15–27 |
+| 3 | [Experiment: baseline and candidate](docs/03_experiment_and_baseline.md) | 27–40 |
+| 4 | [Release: eval gate and prompt label](docs/04_release_gate.md) | 40–60 |
+| + | [Go further](docs/05_go_further.md) · [Troubleshooting](docs/troubleshooting.md) | optional |
 
-| What | Why |
+Outputs in the pages are real: the lab was run from scratch on a new Langfuse Cloud project (US region, Hobby plan)
+and on the repository `thiemcun169/agentops_bootcamp` (pull requests #3 and #4), 2026-12-13. The model answers
+differently from run to run: your pass counts can differ by a case or two.
+
+## Production checklist
+
+| Rule | Where |
 |---|---|
-| Accounts: `POST /auth/signup` (invite code, `MAX_USERS`), `POST /auth/token` (JWT), passwords as Argon2 hashes; `data/users.json` and its demo tokens are gone | the demo tokens are public in this repository; on a public URL they would spend your key |
-| `POST /auth/logout` revokes every token of the user; 5 wrong passwords lock a username for 15 min (`429`) | a JWT stays valid until it expires unless the server can refuse it; stops password guessing |
-| `DB_SSLMODE` (`prefer` locally, `require` on Cloud Run) | the database password crosses the network encrypted |
-| Daily quotas per user and for everyone (`RUNS_PER_USER_PER_DAY`, `RUNS_PER_DAY`), counted in Postgres, `429` + `Retry-After`; `GET /v1/me` shows them | a cap on the bill even if many people use the URL |
-| `/v1/info` returns `revision` (`K_REVISION`, set by Cloud Run) | see which revision answered |
-| Dockerfile `HEALTHCHECK` reads `PORT` | Cloud Run sets `PORT=8080` |
-| Security headers (`nosniff`, `DENY` framing, `same-origin` referrer) | the UI is on the internet |
-| `deploy/`: `cloudrun.env.example`, `postgres-vm-startup.sh` | names for gcloud; the VM's startup script |
-| `compose.yaml`, `.env`: unchanged from Session 03 (one `.env` with the keys and `POSTGRES_PASSWORD`) | local runs work as before; on Cloud Run the same names come from Secret Manager |
+| Traces are separated by environment; only `production` is scored online | `compose.yaml` `LANGFUSE_TRACING_ENVIRONMENT: production`; rule filter `Environment any of production` |
+| Evaluators read one observation that holds the question and the answer | `runs.py` root `agent-run`; rule filter `Is Root Observation = true` |
+| Cheap checks on every run, the judge on a sample | rules: `cites_sources` 100 %, `answers_question` 50 % |
+| A person reviews flagged runs and a random sample | `evals/review_queue.py`, annotation queue `daily-review` |
+| A failure becomes a case that keeps a link to its trace | `evals/add_from_trace.py` (`source_trace_id`) |
+| The gate replays recorded tool results (a red build means the agent changed, not the web) | `gate.py` `replay_search`; item `metadata.search_results` |
+| Gate per case, not on an average; missing cases fail | `gate.py` `newly_failing`, `missing` |
+| The baseline is approved by a person and pins the dataset and evaluator versions | `approved-baseline.json` `dataset_version`, `evaluators`; `gate.py --approve` runs locally only |
+| Prompt text reviewed in a PR; the service runs the version under a label | `prompts/research-assistant.txt`; `agent.py` `get_prompt(label=…)` |
+| Release needs an approval; rollback moves the label, no redeploy | `prompt-release.yml` `environment: production`; `prompt_release.py promote --version N` |
+| CI: actions pinned by commit, no credentials kept, one run per PR, forks stopped | `eval-gate.yml` |
+| The app never runs an unknown prompt | `main.py` loads the prompt at start-up and stops if the label does not exist |
 
-The UI is the same as Session 03: it detects the accounts and shows **Create account / Sign in** instead of a token
-field. Sessions are listed in the sidebar with their id; a refresh reopens the current one.
+## Tests
 
-## Before class
-
-1. A Google account and a **Visa/Mastercard in your own name** (no prepaid or virtual card). Sign up at
-   <https://cloud.google.com/free>; a Vietnamese card is held about 630 000 VND for verification (Part 1.1).
-2. gcloud: <https://cloud.google.com/sdk/docs/install>, then `gcloud auth login`. No Docker or gcloud locally? Use
-   **Cloud Shell** in the Console.
-3. In this folder:
-   ```bash
-   export UV_PROJECT_ENVIRONMENT=venvAO04 && uv sync --frozen
-   uv run pytest -q                                   # 36 passed (no key, no Docker, no cloud)
-   docker build --platform linux/amd64 -t agent-api:0.4.0 .
-   ```
-4. `cp deploy/cloudrun.env.example deploy/cloudrun.env`, set `PROJECT_ID` (and `DB_HOST` after Part 3), then in each
-   new terminal: `set -a && source deploy/cloudrun.env && set +a`.
-
-Run it locally first if you like, with the `.env` of Session 03 (keys and `POSTGRES_PASSWORD`):
-`docker compose up -d --build`, open <http://localhost:8000/ui>, create an account (no invite code unless you set
-`INVITE_CODE` in `.env`).
-
-## Troubleshooting
-
-| Symptom | Cause and fix |
-|---|---|
-| Card declined at sign-up | prepaid, virtual or OTP debit card; use another card in your name, VPN off |
-| Revision fails: `JWT_SECRET is required when APP_ENV=prod` | add the `jwt-secret` secret as `JWT_SECRET` |
-| Revision fails: `PoolTimeout … connection failed` | `DB_HOST` wrong, VPC egress missing, or firewall / `pg_hba.conf` does not allow 10.128.0.0/20 |
-| Log: `no pg_hba.conf entry … no encryption` | `DB_SSLMODE=require` missing on the service: the VM accepts only TLS |
-| Console **SSH** to the VM times out | firewall rule `allow-ssh-from-iap` (tcp:22 from 35.235.240.0/20) missing |
-| Sign-in `429 Too many failed sign-ins` | 5 wrong passwords for that username: wait 15 min (`Retry-After`) |
-| Revision fails: `Permission denied on secret` | grant **Secret Manager Secret Accessor** to `agent-api-runtime` on that secret |
-| `exec format error` in the logs | image built on Apple Silicon without `--platform linux/amd64` |
-| Sign-up `403` | wrong invite code, or `MAX_USERS` reached |
-| Run `429 Daily limit reached` | quota used up; resets at 00:00 UTC, or raise the variables and Redeploy |
-| Run `502` | read the log line with the same `request_id` (Part 7.2): expired key or wrong `MODEL` |
-| The bill is not 0 | Billing → Reports by service: external IP on the VM, Balanced disk, min instances ≥ 1, a second VM |
+`uv run pytest -q` → `34 passed`, offline: no key, nothing sent to Langfuse (the prompt is a stub in
+`tests/conftest.py`).
 
 ## References
 
-- Cloud Run: <https://docs.cloud.google.com/run/docs/overview/what-is-cloud-run> ·
-  container contract <https://docs.cloud.google.com/run/docs/container-contract> ·
-  Direct VPC egress <https://docs.cloud.google.com/run/docs/configuring/vpc-direct-vpc>
-- Compute Engine: <https://docs.cloud.google.com/compute/docs/instances>
-- Free tier: <https://docs.cloud.google.com/free/docs/free-cloud-features> ·
-  budgets and spend caps <https://docs.cloud.google.com/billing/docs/how-to/budgets-spend-caps>
-- FastAPI OAuth2 with JWT: <https://fastapi.tiangolo.com/tutorial/security/oauth2-jwt/>
-- Google Agent Skills: <https://github.com/google/skills>
+- Langfuse: [AI engineering loop](https://langfuse.com/academy/ai-engineering-loop) ·
+  [environments](https://langfuse.com/docs/observability/features/environments) ·
+  [managing environments (FAQ)](https://langfuse.com/faq/all/managing-different-environments) ·
+  [online evaluation](https://langfuse.com/docs/evaluation/get-started/online) ·
+  [LLM-as-a-judge](https://langfuse.com/docs/evaluation/evaluation-methods/llm-as-a-judge) ·
+  [code evaluators](https://langfuse.com/docs/evaluation/evaluation-methods/code-evaluators) ·
+  [annotation queues](https://langfuse.com/docs/evaluation/evaluation-methods/annotation-queues) ·
+  [error analysis](https://langfuse.com/academy/monitoring/error-analysis)
+- Datasets and experiments: [datasets](https://langfuse.com/docs/evaluation/experiments/datasets) ·
+  [experiments via SDK](https://langfuse.com/docs/evaluation/experiments/experiments-via-sdk) ·
+  [experiments in CI/CD](https://langfuse.com/docs/evaluation/experiments/experiments-ci-cd) ·
+  [experiment-action](https://github.com/langfuse/experiment-action)
+- Prompts: [version control and labels](https://langfuse.com/docs/prompt-management/features/prompt-version-control) ·
+  [caching](https://langfuse.com/docs/prompt-management/features/caching) ·
+  [GitHub integration](https://langfuse.com/docs/prompt-management/features/github-integration)
+- GitHub: [protected branches](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-protected-branches/about-protected-branches) ·
+  [deployment environments](https://docs.github.com/en/actions/how-tos/deploy/configure-and-manage-deployments/manage-environments) ·
+  [security hardening for GitHub Actions](https://docs.github.com/en/actions/reference/security/secure-use)
