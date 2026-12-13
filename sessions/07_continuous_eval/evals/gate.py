@@ -64,7 +64,8 @@ def experiment(context: RunnerContext):
     settings = get_settings()
     prompt = load_prompt(settings)
     approved = json.loads(BASELINE.read_text()) if BASELINE.exists() else {}
-    if approved and approved["evaluators"] != EVALUATORS_VERSION:
+    approving = "--approve" in sys.argv  # a person replaces the baseline: compare, report, never block
+    if approved and approved["evaluators"] != EVALUATORS_VERSION and not approving:
         raise RuntimeError(f"evaluators.py changed ({approved['evaluators']} -> {EVALUATORS_VERSION}): the baseline "
                            "was scored by other checks. Run `gate.py --approve`, review it and commit it in this PR.")
     result = context.run_experiment(
@@ -84,7 +85,7 @@ def experiment(context: RunnerContext):
               f"  {mark}")
     print(f"{prompt_label(prompt)}: pass_rate {sum(current.values())}/{len(current)} · newly failing "
           f"{len(newly_failing)} · missing {len(missing)}\n{result.experiment_url}")
-    if newly_failing or missing:
+    if (newly_failing or missing) and not approving:
         raise RegressionError(result=result, metric="newly_failing_cases", value=len(newly_failing) + len(missing),
                               threshold=0, message="cases that passed in the approved baseline now fail: "
                               + ", ".join(newly_failing + [f"{m} (missing)" for m in missing]))

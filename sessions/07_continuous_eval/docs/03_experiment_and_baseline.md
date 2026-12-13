@@ -32,7 +32,7 @@ https://us.cloud.langfuse.com/project/…/experiments/results?baseline=c8e823053
 saved approved-baseline.json
 GATE PASSED
 ```
-Your numbers can differ (the agent's steps vary from run to run). Read the run in Langfuse before you commit the
+Read the run in Langfuse before you commit the
 file: `num-heat-pump-cop` fails because the agent searched until the
 recursion limit; it is now a **known failure**. `approved-baseline.json` pins what the comparison depends on:
 ```json
@@ -50,11 +50,7 @@ gh pr create --fill          # or the "Compare & pull request" link GitHub shows
 ```
 The PR touches `src/` and `evals/`, so `eval-gate` runs on it (job `regression`, ≈ 3 min): your branch's code, the
 prompt under `production`, your baseline. Green → **Merge**, then `git switch main && git pull`. Red → read the
-failing case in the experiment link of the job log before you merge anything.
-
-The merge is what brings `prompt-release.yml` to `main`. GitHub offers **Run workflow** only for workflows on the
-default branch: before the merge, `prompt-release` is not in the Actions tab; after it, **Actions** lists
-`prompt-release` and its **Run workflow** button (used in Part 4).
+failing case in the experiment link of the job log before you merge anything. The merge brings `prompt-release.yml` to `main`: GitHub lists a manual workflow only once it is on the default branch.
 
 ### 3.2 Candidate: shorter answers
 
@@ -92,7 +88,7 @@ Nothing to undo: v2 sits in Langfuse without a label, and no service reads it.
 
 ## Check
 
-- The PR is merged with `regression` green; `evals/approved-baseline.json` is on `main` with 17 cases (16 true, 1 false in the instructor's run). (The file in this folder is the later v5 baseline from Part 4: 17 true.)
+- The PR is merged with `regression` green; `evals/approved-baseline.json` is on `main` with 17 cases (16 true, 1 false in the instructor's run).
 - Two experiment runs on `research-assistant-cases`: v1 16/17, v2 6/17.
 
 ## Why

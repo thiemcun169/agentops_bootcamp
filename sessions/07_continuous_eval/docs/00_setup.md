@@ -4,7 +4,8 @@
 
 You need: the Session 04 repository on **your own GitHub account**, Docker (Session 03), your OpenAI and Tavily keys,
 and a free Langfuse Cloud account. Keep the repository **public**: on GitHub Free the branch rule and the
-`production` environment's required reviewer work on public repositories only. The keys stay safe there: they live in
+`production` environment's required reviewer work on public repositories only
+([docs](https://docs.github.com/en/actions/reference/workflows-and-actions/deployments-and-environments)). The keys stay safe there: they live in
 GitHub Secrets, never in the code, and pull requests from forks get no secrets.
 
 ## 1. Bring the Session 07 code into your repository
@@ -15,6 +16,7 @@ LAB=<path-to>/agentops_bootcamp/sessions/07_continuous_eval      # this folder, 
 cp -r $LAB/src $LAB/static $LAB/tests $LAB/evals $LAB/examples $LAB/.github \
       $LAB/pyproject.toml $LAB/uv.lock $LAB/compose.yaml $LAB/Dockerfile $LAB/.dockerignore $LAB/.env.example .
 rm evals/approved-baseline.json      # the instructor's baseline: you approve your own in Part 3
+git rm -rq src/research_assistant/agent/prompts   # the Session 04 prompt file: the prompt now lives in Langfuse
 export UV_PROJECT_ENVIRONMENT=venvAO07 && uv sync --frozen
 uv run pytest -q
 ```
@@ -47,6 +49,8 @@ Add them to your `.env` (the Session 04 file with the OpenAI and Tavily keys):
 cat .env.example | sed -n '/Session 07/,$p' >> .env      # then fill in the two keys and the region
 ```
 ```text
+RUNS_PER_USER_PER_DAY=60     # the traffic of Part 1 is sent several times by one test user
+RUNS_PER_DAY=100
 LANGFUSE_PUBLIC_KEY=pk-lf-…
 LANGFUSE_SECRET_KEY=sk-lf-…
 LANGFUSE_BASE_URL=https://us.cloud.langfuse.com     # the region of your project
@@ -80,10 +84,9 @@ If the sources disagree, give the range and say so.
 
 ![prompt v1](images/S02_prompt_v1.png)
 
-1. The version list: each version shows its labels. Here, at the end of the lab, `production` is on v5; right after
-   this step you see only version 1 with `production` and `latest` (Langfuse moves `latest` to every new version).
-2. The text of the selected version. (In the instructor's project, v1–v4 carry the commit message of an earlier
-   version of this lab; yours carry the messages you type.)
+1. The version list (here at the end of the lab). Right after this step you see only version 1, labels `production`
+   and `latest` (Langfuse moves `latest` to every new version).
+2. The text of the selected version.
 
 Check that the code sees it:
 
@@ -94,10 +97,7 @@ uv run python evals/prompt_release.py show
 research-assistant: production v1, latest v1
 ```
 
-> [!IMPORTANT]
-> The service has **no fallback prompt**: if Langfuse has no `production` version, it refuses to start. That is on
-> purpose. A hidden copy in the code would drift from Langfuse, and you would not know which text answered.
-> Once fetched, the SDK keeps serving the cached version if Langfuse is briefly down.
+The service has **no fallback prompt**: without a `production` version it refuses to start (why: [Part 4](04_release_gate.md)).
 
 ## 4. An LLM connection for the judge
 

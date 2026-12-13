@@ -5,8 +5,7 @@
 # https://langfuse.com/docs/evaluation/experiments/experiments-ci-cd
 name: eval-gate
 on:
-  pull_request:
-    paths: ["src/**", "evals/**", "pyproject.toml", "uv.lock"]
+  pull_request:  # every PR: a required check skipped by a `paths` filter stays "pending" and blocks the merge
   workflow_dispatch:  # rerun the gate on main by hand (e.g. after a change in the dataset or the judge)
 
 concurrency:  # a new push to the same PR cancels the run in progress: each run costs model tokens
@@ -18,7 +17,28 @@ permissions:
   pull-requests: write  # the action posts the result as a PR comment
 
 jobs:
-  regression:
+  changes:  # does this PR touch what can change the agent's answers? Docs-only PRs skip the paid run.
+    runs-on: ubuntu-latest
+    outputs:
+      agent: ${{ steps.diff.outputs.agent }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          fetch-depth: 2  # the PR merge commit and its base
+          persist-credentials: false
+      - id: diff
+        env:
+          AGENT_PATHS: '^(src/|evals/|pyproject\.toml$|uv\.lock$)'
+        run: |
+          if [ "$GITHUB_EVENT_NAME" != pull_request ] || git diff --name-only HEAD^1 HEAD | grep -qE "$AGENT_PATHS"; then
+            echo "agent=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "agent=false" >> "$GITHUB_OUTPUT"
+          fi
+
+  regression:  # the required check; a job skipped by its `if` counts as passed
+    needs: changes
+    if: needs.changes.outputs.agent == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:  # read by the app's Settings inside the experiment
@@ -54,4 +74,4 @@ jobs:
           dataset_name: research-assistant-cases
           dataset_version: ${{ steps.baseline.outputs.dataset_version }}  # the items the baseline was scored on
           should_skip_sdk_installation: "true"  # langfuse comes from uv.lock, same version as the app
-          github_token: ${{ github.token }}
+          github_token: ${{ github.event_name == 'pull_request' && github.token || '' }}  # empty: no PR to comment on

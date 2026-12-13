@@ -27,8 +27,7 @@ false**:
 2. Open it: the answer ends with `**Source:** https://www.cnevpost.com/…`. The content is right; the app's
    "Sources" line is missing, so the links are not shown.
 
-Your runs are not the instructor's: the failing question, its trace id and the count will differ. No run scored
-false? Send the traffic once or twice more (`uv run python examples/send_traffic.py`): about 1 run in 30 misses the
+No run scored false? Send the traffic once or twice more (`uv run python examples/send_traffic.py`): about 1 run in 30 misses the
 `Sources:` line. Still none: label one run `correct = false` in 2.2 and copy its trace id (the trace page, top) for 2.3.
 
 ### 2.2 The review queue

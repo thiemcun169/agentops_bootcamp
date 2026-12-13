@@ -19,7 +19,7 @@ when to use a code evaluator or an LLM judge.
 ### 1.1 Run the service as production and send traffic
 
 ```bash
-docker compose up -d --build
+docker compose up -d --build --wait
 docker compose logs agent-api | grep "agent ready"
 uv run python examples/send_traffic.py          # 10 questions of examples/traffic.txt, 3 at a time
 ```
@@ -93,14 +93,14 @@ evaluator:
 
 ![rules](images/E03_rules.png)
 
-Send the traffic again: `uv run python examples/send_traffic.py`.
+Send the traffic three times (a rule scores new runs only): `uv run python examples/send_traffic.py`.
 
 ## Check
 
 After a minute the scores are on the observations (source `EVAL`):
 
 ```text
-after 30 production runs (the traffic sent three times):
+after the traffic was sent three times (30 runs):
 cites_sources     30 scores · 1 false   trace 1c9f1358  "no Sources: line with a URL"
 answers_question  14 scores · 0 false   (the 50 % sample)
 ```

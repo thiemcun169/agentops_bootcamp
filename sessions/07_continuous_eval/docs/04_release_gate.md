@@ -13,8 +13,8 @@ changes are gated by a required check, and how a rollback takes one minute witho
 |---|---|---|
 | `.github/workflows/prompt-release.yml` | `on`, `jobs` | run by hand with a Langfuse version: `gate` tests exactly that version, `promote` waits for the `production` environment's reviewer |
 | same file | `Check the input` | the version is read from `env` and must be a number: nothing typed in the form reaches a shell script |
-| `.github/workflows/eval-gate.yml` | `on`, `concurrency` | runs on PRs that touch code, evals or dependencies, with the prompt under `production`; a new push cancels the old run |
-| both files | steps | stop if no secrets (fork PRs); actions pinned by commit; `dataset_version` from the baseline |
+| `.github/workflows/eval-gate.yml` | `changes`, `regression` | every PR; the paid run only if code, evals or dependencies changed, with the prompt under `production`; a new push cancels the old run |
+| both files | steps | actions pinned by commit; `dataset_version` from the baseline; `eval-gate` stops if a fork PR gets no secrets |
 | `evals/prompt_release.py` | `promote` | `update_prompt(name, version, new_labels=["production"])` |
 
 Two kinds of change, two paths, one gate:
@@ -28,21 +28,18 @@ Two kinds of change, two paths, one gate:
 
 ### 4.1 Protect `main` and the release
 
-Before you start: the PR of Part 3.1 is merged, so the two workflows and your baseline are on `main`. Its run of
-`eval-gate` made the check `regression` known to GitHub, so step 1 can require it. (No PR run yet? **Actions →
-eval-gate → Run workflow** on `main` does the same.)
+The PR of Part 3.1 is merged: the workflows and your baseline are on `main`, and its `eval-gate` run made the check
+`regression` known to GitHub.
 
 1. **Settings → Branches → Add classic branch protection rule**: Branch name pattern `main`; tick **Require a pull
-   request before merging** and **Require status checks to pass before merging**, search and add `regression`;
-   **Create**. Free on public repositories; private ones need GitHub Pro.
+   request before merging** (untick **Require approvals**: alone, you cannot approve your own PR) and **Require status
+   checks to pass before merging**, search and add `regression`; **Create**.
 2. **Settings → Environments → New environment**: name `production`, **Configure environment**; tick **Required
    reviewers** and add yourself; **Deployment branches and tags** → **Protected branches only**; **Save protection
-   rules**. Without this environment `promote` runs at once, with no approval. Required reviewers need a public
-   repository on GitHub Free, Pro and Team ([docs](https://docs.github.com/en/actions/reference/workflows-and-actions/deployments-and-environments)).
+   rules**. Without this environment `promote` runs at once, with no approval.
 
 ### 4.2 Release v2: red, nothing moves
 
-(Not in the list? `prompt-release.yml` is not on `main` yet: merge the PR of [Part 3.1](03_experiment_and_baseline.md).)
 **Actions → prompt-release → Run workflow** (top right of the runs list): branch `main`, **version** `2`, **Run
 workflow**.
 
@@ -70,8 +67,9 @@ Always end with a last line that starts with "Sources:" followed by the URLs you
 If the sources disagree, give the range and say so.
 ```
 
-Run **prompt-release** with its version (v3 in your project). In the instructor's project this text is **v5**:
-two earlier drafts were red, and each red was right.
+Run **prompt-release** with its version (v3 in your project). Red? Read the failing case in the experiment, write
+the next version, run again: red versions stay without a label. Below, **vN** is your green version. In the
+instructor's project this text is v5; two drafts before it were red, and each red was right:
 
 | Version | Gate | Why |
 |---|---|---|
@@ -81,11 +79,6 @@ two earlier drafts were red, and each red was right.
 
 ![runs](images/G06_runs_list.png)
 
-Red on your side too? Read the failing case in the experiment, write the next version and run `prompt-release`
-again: the version numbers grow, red versions just stay without a label.
-
-Run #2 is a workflow bug fixed while writing this lab; #3–#5 are v2–v4 (red); #6 is v5 (green); #7 waits for approval.
-
 ```text
 PASS  num-heat-pump-cop              baseline=FAIL  FIXED
 research-assistant v5: pass_rate 17/17 · newly failing 0 · missing 0
@@ -94,26 +87,23 @@ research-assistant v5: pass_rate 17/17 · newly failing 0 · missing 0
 ### 4.4 Approve, then check the service
 
 `promote` waits: open the run, read the experiment link in the `gate` log, then **Review deployments** → tick
-`production` → optional comment → **Approve and deploy**.
+`production` → **Approve and deploy**.
 
 ```text
 research-assistant: label production v1 -> v5
 ```
-No redeploy. The SDK cache (60 s) is **stale-while-revalidate**: the first request after the cache expired still gets
-the old version while a background fetch brings the new one, and the next requests get v5. Measured here: `/v1/info`
-said v1, then v5 15 s later. A service that was idle for a while answered its first 3 runs with v1 (each trace
-records which version answered, so you can always tell). The UI shows `research-assistant v5` under each answer.
+No redeploy. The SDK cache (60 s) is **stale-while-revalidate**: the first request after it expires still gets the old
+version while a background fetch brings the new one. Measured here: `/v1/info` said v1, then v5 15 s later; an idle
+service answered its first 3 runs with v1. Each trace records which version answered.
 
-Then a person approves the new baseline, in a pull request like any other change (it touches `evals/`, so the
-required check runs on it):
+Then approve the new baseline in a pull request (it touches `evals/`, so `regression` runs on it):
 ```bash
-git switch main && git pull && git switch -c baseline-v5
-uv run python evals/gate.py --approve       # production is now v5
-git commit -am "Approve baseline: prompt v5" && git push -u origin baseline-v5
-gh pr create --fill          # or open the "Compare & pull request" link GitHub shows after the push
+git switch main && git pull && git switch -c baseline-vN
+uv run python evals/gate.py --approve       # runs the version under production (vN) and saves it
+git commit -am "Approve baseline: prompt vN" && git push -u origin baseline-vN
+gh pr create --fill          # or the "Compare & pull request" link GitHub shows after the push
 ```
-Wait for `regression` to turn green, then **Merge**. Same flow as the session PR of Part 3, now enforced by the rule. As the repository owner
-GitHub still lets you bypass it; tick **Do not allow bypassing the above settings** if it must bind you too.
+`regression` green → **Merge**.
 
 ![baseline PR](images/G05_baseline_pr.png)
 
@@ -124,28 +114,24 @@ A problem in production? **Langfuse → Prompts → research-assistant → versi
 ```text
 research-assistant: label production v5 -> v1
 ```
-The service answered with v1 after 45–60 s (the cache). Nothing to revert in git: git never held the prompt.
-Move the label back to v5 when you are done.
+The service answered with v1 after 45–60 s (the cache). Nothing to revert in git. Move the label back to vN when you
+are done.
 
 ## Check
 
-- `prompt-release` v2: `gate` red, `promote` skipped. v5: `gate` green, approved, label on v5.
-- `/v1/info` shows v5, then v1 after the rollback, then v5.
-- The baseline PR is green on `regression` and `approved-baseline.json` says `research-assistant v5`.
+- `prompt-release` v2: `gate` red, `promote` skipped. vN: `gate` green, approved, label on vN.
+- `/v1/info` shows vN, then v1 after the rollback, then vN.
+- The baseline PR is merged with `regression` green; `approved-baseline.json` says `research-assistant vN`.
 
 ## Why
 
-- Langfuse **deploys a prompt by its label**: a release and a rollback are a label move, with no build and no
-  redeploy. Pinning a version number in code would put every prompt change through a deploy.
-- **One source for the prompt: Langfuse.** Versions are immutable, so the version the gate tested is byte for byte
-  the version that goes live. A copy in git or a fallback string in code would drift and hide which text answered.
-- **The gate is only as strong as who can move the label.** On the Hobby plan anyone with project access can set
-  `production` in the UI and skip the gate: the gate is a team rule. **Protected labels** (Pro with the Teams
-  add-on, or Enterprise; not on Hobby or Core) let only project admins and owners move `production`. Large teams can also give production its own project and copy the
-  released version there.
+- Langfuse **deploys a prompt by its label**: release and rollback are a label move, no build, no redeploy. Versions
+  are immutable, so the version the gate tested is the version that goes live; a copy in git or a fallback string in
+  code would drift and hide which text answered.
+- **The gate is only as strong as who can move the label.** On Hobby anyone with project access, and any key, can
+  set `production`, including a PR's code that runs in CI with the Langfuse key: the gate is a team rule.
+  **Protected labels** (Pro with the Teams add-on, or Enterprise) let only admins and owners move it.
 - One run per case is noisy: v3 failed a case that v1 and v5 passed. Before you trust a red or green, rerun the case
-  (`gate.py` with the version) or look at its traces; a case that flips often needs a clearer prompt or check.
-- A production-grade gate: required check for code, per-case comparison, pinned dataset and evaluators, actions
-  pinned by commit, no secrets for forks, validated inputs, one release at a time, an approval before the label moves.
+  (`PROMPT_VERSION=N gate.py`) or read its traces.
 
 **Next:** [Go further](05_go_further.md)

@@ -53,8 +53,8 @@ each answer. **This folder is the answer key**: work in your own repository (thi
 | + | [Go further](docs/05_go_further.md) · [Troubleshooting](docs/troubleshooting.md) | optional |
 
 Outputs in the pages are real: the lab was run from scratch on a new Langfuse Cloud project (US region, Hobby plan)
-and on the repository `thiemcun169/agentops_bootcamp` (prompt-release runs for v2 to v5, pull request #5), 2026-12-13. The model answers
-differently from run to run: your pass counts can differ by a case or two.
+and a GitHub repository. The model answers differently from run to run: your trace ids, failing runs and pass counts
+will differ.
 
 ## Production checklist
 
@@ -68,11 +68,10 @@ differently from run to run: your pass counts can differ by a case or two.
 | The gate replays recorded tool results (a red build means the agent changed, not the web) | `gate.py` `replay_search`; item `metadata.search_results` |
 | Gate per case, not on an average; missing cases fail | `gate.py` `newly_failing`, `missing` |
 | The baseline is approved by a person and pins the dataset and evaluator versions | `approved-baseline.json` `dataset_version`, `evaluators`; `gate.py --approve` runs locally only |
-| The prompt lives only in Langfuse; the service runs the version under a label | `agent.py` `get_prompt(label=…)`; no prompt file, no fallback |
+| The prompt lives only in Langfuse; the service runs the version under a label and refuses to start without it | `agent.py` `get_prompt(label=…)`; no prompt file, no fallback |
 | A version goes live only after the gate and an approval; rollback moves the label, no redeploy | `prompt-release.yml` `needs: gate`, `environment: production`; Langfuse UI or `prompt_release.py promote --version N` |
 | Only the release can move `production` | protected labels (Pro + Teams add-on, Enterprise); on Hobby and Core it is a team rule |
 | CI: actions pinned by commit, no credentials kept, one run per PR, forks stopped, inputs validated | `eval-gate.yml`, `prompt-release.yml` |
-| The app never runs an unknown prompt | `main.py` loads the prompt at start-up and stops if the label does not exist |
 
 ## Tests
 

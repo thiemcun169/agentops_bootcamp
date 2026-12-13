@@ -1,4 +1,4 @@
-"""Create the regression dataset on Langfuse from evals/cases.jsonl (safe to run again: items are upserted by id).
+"""Create the regression dataset on Langfuse from evals/cases.jsonl (safe to run again: items that exist are skipped).
 
 Each case gets the web search results of its question, recorded once and stored in the item's metadata.
 The gate replays them instead of calling Tavily, so a red build means the agent changed, not the web.
