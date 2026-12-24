@@ -1,0 +1,36 @@
+# CI: lint and the offline tests on every pull request. Make the job `test` a required status check of main
+# (Settings → Rules → Rulesets, or Branches → branch protection): a red check blocks the merge.
+# deploy.yml calls this same workflow (workflow_call) before it builds anything, so main is tested the same way.
+# No secret, no model call: tests/conftest.py uses placeholder keys and a fake agent.
+# https://docs.astral.sh/uv/guides/integration/github/
+name: ci
+on:
+  pull_request:
+  workflow_call:  # reused by deploy.yml
+
+concurrency:  # a new push to the same pull request cancels the run in progress
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read  # GITHUB_TOKEN can read the code, nothing else
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      # Every action pinned to a full commit SHA: a moved tag cannot change what runs in your workflow.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false  # the token is not left in .git/config for later steps
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
+        with:
+          version: "0.13.6"  # same uv as the Dockerfile
+          enable-cache: true
+      - name: Install the locked environment
+        run: uv sync --locked  # fails if uv.lock does not match pyproject.toml
+      - name: Lint
+        run: uv run ruff check .
+      - name: Tests (offline; `live` tests are excluded by pyproject addopts)
+        run: uv run pytest -q

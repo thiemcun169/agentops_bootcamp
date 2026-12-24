@@ -1,0 +1,42 @@
+# Copy of sessions/05_ci_cd/.github/workflows/ci.yml for this multi-session repository (paths under sessions/05_ci_cd).
+# Only the CI runs here: deploy.yml, rollback.yml, whoami.yml and live-smoke.yml need your own Google Cloud project and
+# keys, so they run in your own repository, where the session folder is the root.
+# CI: lint and the offline tests on every pull request. No secret, no model call.
+# https://docs.astral.sh/uv/guides/integration/github/
+name: ci (session 05)
+on:
+  pull_request:
+    paths: ["sessions/05_ci_cd/**", ".github/workflows/s05-ci.yml"]  # not a required check here, so a filter is fine
+  push:
+    branches: [main]
+    paths: ["sessions/05_ci_cd/**", ".github/workflows/s05-ci.yml"]
+
+concurrency:
+  group: s05-ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: sessions/05_ci_cd  # in your own repository the session folder is the root
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
+        with:
+          version: "0.13.6"
+          enable-cache: true
+          working-directory: sessions/05_ci_cd  # where uv.lock is (cache key)
+      - name: Install the locked environment
+        run: uv sync --locked
+      - name: Lint
+        run: uv run ruff check .
+      - name: Tests (offline; `live` tests are excluded by pyproject addopts)
+        run: uv run pytest -q

@@ -1,0 +1,22 @@
+# Check the GitHub → Google Cloud trust before the first deploy: no key, only the OIDC token of this job.
+# Actions → whoami → Run workflow. Expected: the deployer service account is active and the service URL is printed.
+name: whoami
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write  # remove this line and the auth step fails: the job cannot get an OIDC token
+
+jobs:
+  whoami:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77  # v3.1.0
+        with:
+          workload_identity_provider: ${{ vars.WIF_PROVIDER }}
+          service_account: ${{ vars.DEPLOY_SA }}
+      - uses: google-github-actions/setup-gcloud@aa5489c8933f4cc7a4f7d45035b3b1440c9c10db  # v3.0.1
+      - run: gcloud auth list --filter=status:ACTIVE --format='value(account)'
+      - run: gcloud run services describe agent-api --region="${{ vars.GCP_REGION }}" --format='value(status.url)'

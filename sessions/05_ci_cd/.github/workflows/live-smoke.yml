@@ -1,0 +1,32 @@
+# Live smoke test: the real model and Tavily answer two fixed questions (tests_live/), every night and on demand.
+# Not on pull requests: it costs tokens, its result can vary from run to run, and pull requests from forks get no
+# secrets. Needs repository secrets OPENAI_API_KEY and TAVILY_API_KEY (a key of a project with a spend limit).
+name: live-smoke
+on:
+  schedule:
+    - cron: "17 19 * * *"  # 02:17 in Vietnam (UTC+7); off the hour, when GitHub's scheduler is busiest
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  live:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+      TAVILY_API_KEY: ${{ secrets.TAVILY_API_KEY }}
+    steps:
+      - name: Stop if the secrets are missing
+        if: env.OPENAI_API_KEY == '' || env.TAVILY_API_KEY == ''
+        run: echo "::error::Add OPENAI_API_KEY and TAVILY_API_KEY as repository secrets" && exit 1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
+        with:
+          version: "0.13.6"
+          enable-cache: true
+      - run: uv sync --locked
+      - run: uv run pytest tests_live -m live -v
