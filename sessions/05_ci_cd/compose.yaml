@@ -1,0 +1,42 @@
+# docker compose up -d --build: Postgres starts first; agent-api waits until it is healthy.
+# One .env (gitignored) holds the keys and POSTGRES_PASSWORD. Compose also reads it to fill ${...} below.
+services:
+  agent-api:
+    build: .
+    image: agent-api:0.5.0
+    env_file: .env           # keys and settings, given to the container at start (never built into the image)
+    environment:
+      DB_HOST: postgres      # the service name, resolved by Compose DNS (not localhost)
+      CHECKPOINTER: postgres
+    ports:
+      - "${API_PORT:-8000}:8000"   # host port: set API_PORT in .env if 8000 is taken
+    depends_on:            # start only when Postgres answers pg_isready
+      postgres:
+        condition: service_healthy
+        restart: true
+    develop:  # docker compose watch
+      watch:
+        - action: sync+restart
+          path: ./src
+          target: /app/src
+        - action: rebuild
+          path: pyproject.toml
+        - action: rebuild
+          path: uv.lock
+
+  postgres:
+    image: postgres:18
+    environment:             # only what Postgres needs, not the model keys
+      POSTGRES_USER: agent
+      POSTGRES_DB: agent
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+    volumes:
+      - pgdata:/var/lib/postgresql   # postgres:18 keeps its data under this path
+    healthcheck:           # what "postgres is healthy" means
+      test: pg_isready -U agent
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+volumes:
+  pgdata:

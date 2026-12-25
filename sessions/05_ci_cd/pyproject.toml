@@ -1,0 +1,56 @@
+[project]
+name = "research-assistant"
+version = "0.5.0"  # minor bump: CI/CD with GitHub Actions, /v1/info reports the git commit
+description = "AgentOps Session 05: the Session 04 service, tested and deployed to Cloud Run by GitHub Actions"
+readme = "README.md"
+requires-python = "==3.12.*"
+# Exact pins (==): the app is tested with these versions; uv.lock pins every sub-dependency too.
+# langchain / langchain-openai / tavily-python / pydantic-settings: same pins as Session 01.
+dependencies = [
+    "langchain==1.4.2",
+    "langchain-openai==1.6.6",
+    "langgraph==1.2.12",          # InMemorySaver: conversation state per session_id
+    "tavily-python==0.8.4",
+    "pydantic-settings==2.16.2",  # Settings from environment variables and .env
+    "fastapi[standard]==0.162.0", # native Server-Sent Events (fastapi.sse) since 0.135; [standard] adds the fastapi CLI and uvicorn
+    # ── new in Session 03: conversations and sessions survive a container restart ──
+    "langgraph-checkpoint-postgres==3.2.0",  # AsyncPostgresSaver
+    "psycopg[binary]==3.3.6",                # PostgreSQL driver; [binary] ships libpq, no compiler in the image
+    "psycopg-pool==3.3.3",                   # AsyncConnectionPool shared by the checkpointer and the session table
+    # ── new in Session 04: accounts for a public URL (same pins as Agent Engineering Session 09) ──
+    "pyjwt==2.15.1",          # sign and verify the access tokens (JWT)
+    "pwdlib[argon2]==0.3.1",  # hash passwords with Argon2
+]
+
+[project.scripts]
+research-assistant = "research_assistant.__main__:main"  # `uv run research-assistant ...` (the Session 01 CLI, unchanged)
+
+[dependency-groups]
+dev = [
+    "pytest==9.1.1",
+    "httpx==0.28.1",  # TestClient
+    "ruff==0.17.8",  # Session 05: lint in CI (`uv run ruff check .`)
+]
+
+[tool.fastapi]
+entrypoint = "research_assistant.api.main:app"  # `uv run fastapi dev` / `uv run fastapi run` find the app here
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+# Session 05: tests marked `live` (folder tests_live/) call the real model and Tavily: keys, tokens, network.
+# `-m 'not live'` keeps them out of every default run and of the pull request CI;
+# run them on purpose with `uv run pytest tests_live -m live -v`.
+markers = ["live: calls the real model and web search (needs OPENAI_API_KEY and TAVILY_API_KEY)"]
+addopts = "-m 'not live'"
+
+[tool.ruff]
+line-length = 120  # the code base wraps at 120 columns
+
+[tool.ruff.lint]
+# Pin the rule set: ruff's default set grows between versions, and a CI check must not turn red on its own.
+# E4/E7/E9 + F: syntax errors, undefined names, unused imports and variables (https://docs.astral.sh/ruff/linter/).
+select = ["E4", "E7", "E9", "F"]
+
+[build-system]
+requires = ["uv_build>=0.13.1,<0.14.0"]
+build-backend = "uv_build"
