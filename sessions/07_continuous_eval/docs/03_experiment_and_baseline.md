@@ -45,7 +45,7 @@ recursion limit; it is now a **known failure**. `approved-baseline.json` pins wh
 The baseline is reviewed like code. Commit it on the branch and open the pull request of the session:
 ```bash
 git add evals/approved-baseline.json
-git commit -m "Approve the v1 baseline: 16/17, num-heat-pump-cop known failure" && git push
+git commit -m "Approve the v1 baseline" && git push
 gh pr create --fill          # or the "Compare & pull request" link GitHub shows after the push
 ```
 The PR touches `src/` and `evals/`, so `eval-gate` runs on it (job `regression`, ≈ 3 min): your branch's code, the
@@ -89,7 +89,7 @@ Nothing to undo: v2 sits in Langfuse without a label, and no service reads it.
 ## Check
 
 - The PR is merged with `regression` green; `evals/approved-baseline.json` is on `main` with 17 cases (16 true, 1 false in the instructor's run).
-- Two experiment runs on `research-assistant-cases`: v1 16/17, v2 6/17.
+- Two experiment runs on `research-assistant-cases`, v2 with newly failing cases (instructor's run: v1 16/17, v2 6/17).
 
 ## Why
 
