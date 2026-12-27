@@ -54,8 +54,9 @@ Error: Experiment run failed: 1 regression(s), 0 script error(s).
 
 ### 4.3 A candidate that fixes the known failure
 
-The baseline has a known failure (`num-heat-pump-cop`: too many searches) and production showed a broken `Sources`
-line (`prod-1c9f1358`). In Langfuse, **+ New version** without a label:
+In the instructor's run the baseline had a known failure (`num-heat-pump-cop`: too many searches) and production
+showed a broken `Sources` line (`prod-1c9f1358`); the text below fixes both. Start from it, then fit it to your
+failing cases. In Langfuse, **+ New version** without a label:
 
 ```text
 You are a research assistant for short factual questions.
