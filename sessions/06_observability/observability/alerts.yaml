@@ -1,0 +1,39 @@
+# One alert: more than 20 % of the tool calls failed over 5 minutes, for 2 minutes in a row.
+# Users still get HTTP 200 and an answer, so no HTTP alert would fire.
+# https://grafana.com/docs/grafana/latest/alerting/set-up/provision-alerting-resources/file-provisioning/
+apiVersion: 1
+groups:
+  - orgId: 1
+    name: research-assistant
+    folder: AgentOps
+    interval: 1m
+    rules:
+      - uid: tool-failures
+        title: Tool calls are failing
+        condition: B
+        for: 2m
+        noDataState: OK        # no traffic is not an incident
+        execErrState: Error
+        annotations:
+          summary: More than 20 % of the agent's tool calls failed in the last 5 minutes
+          runbook: Dashboard "Research assistant" -> log line tool.failed -> trace_id -> trace
+        labels:
+          severity: warning
+        data:
+          - refId: A
+            relativeTimeRange: {from: 600, to: 0}
+            datasourceUid: prometheus
+            model:
+              refId: A
+              instant: true
+              expr: >-
+                (sum(rate(gen_ai_execute_tool_duration_seconds_count{error_type!=""}[5m])) or vector(0))
+                / sum(rate(gen_ai_execute_tool_duration_seconds_count[5m]))
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: {type: gt, params: [0.2]}

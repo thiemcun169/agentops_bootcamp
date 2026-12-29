@@ -1,0 +1,18 @@
+# Keep the build context small and free of secrets. README.md stays: the package build needs it.
+.venv
+venvAO*
+.env
+.env.*
+!.env.example
+secrets/
+deploy/
+.git
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+.vscode/
+tests/
+tests_live/
+.github/
+docs/
