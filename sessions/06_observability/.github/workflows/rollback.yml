@@ -1,0 +1,46 @@
+# Rollback: send 100 % of the traffic back to a revision that already exists. Nothing is rebuilt.
+# Actions → rollback → Run workflow → revision name (Cloud Run → agent-api → Revisions, e.g. agent-api-1a2b3c4-1).
+# Runs in the `production` environment, so the same reviewer approves it. After a rollback, traffic stays pinned
+# to that revision until the next deploy.yml run moves it with --to-latest.
+name: rollback
+on:
+  workflow_dispatch:
+    inputs:
+      revision:
+        description: "Revision to send all traffic to (e.g. agent-api-1a2b3c4-1)"
+        required: true
+
+concurrency:  # never at the same time as a deploy
+  group: deploy-production
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  rollback:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: production
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      SERVICE: agent-api
+      REGION: ${{ vars.GCP_REGION }}
+      REVISION: ${{ inputs.revision }}  # read from env, never pasted into the script: no shell injection
+    steps:
+      - name: Check the input
+        run: '[[ "$REVISION" =~ ^agent-api-[a-z0-9-]+$ ]] || { echo "::error::not a revision of agent-api: $REVISION"; exit 1; }'
+      - uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77  # v3.1.0
+        with:
+          workload_identity_provider: ${{ vars.WIF_PROVIDER }}
+          service_account: ${{ vars.DEPLOY_SA }}
+      - uses: google-github-actions/setup-gcloud@aa5489c8933f4cc7a4f7d45035b3b1440c9c10db  # v3.0.1
+      - name: All traffic to ${{ inputs.revision }}
+        run: |
+          gcloud run services update-traffic "$SERVICE" --region="$REGION" --to-revisions="$REVISION=100"
+          URL=$(gcloud run services describe "$SERVICE" --region="$REGION" --format='value(status.url)')
+          curl -fsS "$URL/version"; echo
+          echo "### Rolled back to \`$REVISION\`" >> "$GITHUB_STEP_SUMMARY"

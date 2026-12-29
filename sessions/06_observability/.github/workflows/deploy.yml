@@ -1,0 +1,110 @@
+# CD: every push to main is tested, built once and deployed to Cloud Run as a revision with NO traffic, tagged
+# `candidate`. A smoke test checks the candidate URL. The `production` job waits for a reviewer (environment
+# protection rule), then sends 100 % of the traffic to the new revision. Roll back with rollback.yml.
+# Needs (deploy/setup_wif.sh prints them) repository variables WIF_PROVIDER, DEPLOY_SA, GCP_PROJECT, GCP_REGION and
+# an environment `production` with a required reviewer. No secret: GitHub and Google Cloud trust each other via OIDC.
+# https://github.com/google-github-actions/auth · https://github.com/google-github-actions/deploy-cloudrun
+name: deploy
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:  # redeploy main by hand
+
+concurrency:  # one deploy at a time, never cancelled half-way (a second merge waits)
+  group: deploy-production
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  SERVICE: agent-api
+  REGION: ${{ vars.GCP_REGION }}
+  REPOSITORY: ${{ vars.GCP_REGION }}-docker.pkg.dev/${{ vars.GCP_PROJECT }}/agentops/agent-api
+
+jobs:
+  test:
+    uses: ./.github/workflows/ci.yml
+
+  build:
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      id-token: write  # lets this job ask GitHub for an OIDC token; google-github-actions/auth trades it for access
+    outputs:
+      image: ${{ steps.push.outputs.image }}
+      tag: ${{ steps.push.outputs.tag }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77  # v3.1.0
+        with:
+          workload_identity_provider: ${{ vars.WIF_PROVIDER }}
+          service_account: ${{ vars.DEPLOY_SA }}
+      - uses: google-github-actions/setup-gcloud@aa5489c8933f4cc7a4f7d45035b3b1440c9c10db  # v3.0.1
+      - name: Build and push the image (tag = short commit SHA, deploy by digest)
+        id: push
+        run: |
+          gcloud auth configure-docker "$REGION-docker.pkg.dev" --quiet
+          TAG="${GITHUB_SHA::7}"
+          docker build -t "$REPOSITORY:$TAG" .
+          docker push "$REPOSITORY:$TAG"
+          echo "image=$(docker inspect --format='{{index .RepoDigests 0}}' "$REPOSITORY:$TAG")" >> "$GITHUB_OUTPUT"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+
+  staging:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77  # v3.1.0
+        with:
+          workload_identity_provider: ${{ vars.WIF_PROVIDER }}
+          service_account: ${{ vars.DEPLOY_SA }}
+      - uses: google-github-actions/setup-gcloud@aa5489c8933f4cc7a4f7d45035b3b1440c9c10db  # v3.0.1
+      # A new revision of the Session 04 service: every other setting (secrets, VPC, probes, service account)
+      # is kept from the current revision; only the image and GIT_SHA change.
+      - uses: google-github-actions/deploy-cloudrun@2028e2d7d30a78c6910e0632e48dd561b064884d  # v3.0.1
+        with:
+          service: ${{ env.SERVICE }}
+          region: ${{ env.REGION }}
+          image: ${{ needs.build.outputs.image }}
+          suffix: ${{ needs.build.outputs.tag }}-${{ github.run_attempt }}  # revision agent-api-<sha>-<attempt>
+          env_vars: GIT_SHA=${{ github.sha }}  # merged with the service's variables (default strategy: merge)
+          no_traffic: true  # users keep the current revision
+          tag: candidate    # the new revision gets its own URL: https://candidate---<service host>
+      - name: Smoke test the candidate URL
+        run: |
+          URL=$(gcloud run services describe "$SERVICE" --region="$REGION" --format='value(status.url)')
+          CANDIDATE="https://candidate---${URL#https://}"
+          curl -fsS --retry 5 --retry-all-errors "$CANDIDATE/ready"; echo
+          VERSION=$(curl -fsS "$CANDIDATE/version"); echo "$VERSION"
+          [[ "$VERSION" == *"$GITHUB_SHA"* ]] || { echo "::error::candidate does not run $GITHUB_SHA"; exit 1; }
+
+  production:
+    needs: staging
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: production  # protection rule: waits here until a required reviewer approves
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77  # v3.1.0
+        with:
+          workload_identity_provider: ${{ vars.WIF_PROVIDER }}
+          service_account: ${{ vars.DEPLOY_SA }}
+      - uses: google-github-actions/setup-gcloud@aa5489c8933f4cc7a4f7d45035b3b1440c9c10db  # v3.0.1
+      - name: Send 100 % of the traffic to the new revision
+        run: |
+          gcloud run services update-traffic "$SERVICE" --region="$REGION" --to-latest
+          URL=$(gcloud run services describe "$SERVICE" --region="$REGION" --format='value(status.url)')
+          curl -fsS "$URL/version"; echo
+          echo "### Released \`${GITHUB_SHA::7}\` to $URL" >> "$GITHUB_STEP_SUMMARY"

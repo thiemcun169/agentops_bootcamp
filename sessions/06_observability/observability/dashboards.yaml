@@ -1,0 +1,8 @@
+# Tells Grafana to load dashboard.json at start-up: the dashboard is code, reviewed in a pull request like the rest.
+# https://grafana.com/docs/grafana/latest/administration/provisioning/#dashboards
+apiVersion: 1
+providers:
+  - name: research-assistant
+    type: file
+    options:
+      path: /otel-lgtm/research-assistant.json
